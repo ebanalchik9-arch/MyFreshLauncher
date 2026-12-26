@@ -15,7 +15,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 public class MyLauncher extends JFrame {
-    private final JTextField nickField = new JTextField("Mr_Pencil");
+    private final JTextField nickField = new JTextField("");
     private final JComboBox<String> versionBox = new JComboBox<>();
     private final JSlider ramSlider = new JSlider(1024, 16384, 4096);
     private final JLabel ramLabel = new JLabel("Выделенная RAM: 4096 МБ (4.0 ГБ)");
@@ -49,7 +49,7 @@ public class MyLauncher extends JFrame {
 
         add(buildSidebar(), BorderLayout.WEST);
         add(buildMainArea(), BorderLayout.CENTER);
-        fetchVersionsAsync();
+        loadConfig(); addWindowListener(new java.awt.event.WindowAdapter() { public void windowClosing(java.awt.event.WindowEvent e) { saveConfig(); } }); fetchVersionsAsync();
     }
 
     private JPanel buildSidebar() {
@@ -305,7 +305,7 @@ versionBox.addItem("MyFreshClient 1.21.11 (Fabric + HUD)");
 for (List<String> v : allVersions) {
 versionBox.addItem(v.get(0));
 }
-statusLabel.setText("Доступно версий: " + (allVersions.size() + 1) + " (от 1.0 до новейших)");
+versionBox.setSelectedItem(savedVersion); statusLabel.setText("Доступно версий: " + (allVersions.size() + 1) + " (от 1.0 до новейших)");
 });
 } catch (Exception e) {
 SwingUtilities.invokeLater(() -> {
@@ -317,9 +317,9 @@ statusLabel.setText("Оффлайн-режим: доступна сборка 1.
 }
 private void launchSelected() {
 String nick = nickField.getText().trim();
-if (nick.isEmpty()) nick = "Player";
+if (nick.isEmpty()) nick = "Player_" + (1000 + new java.util.Random().nextInt(9000));
 int ramMb = ramSlider.getValue();
-String sel = (String) versionBox.getSelectedItem();
+String sel = (String) versionBox.getSelectedItem(); saveConfig();
 if (sel == null) return;
 playButton.setEnabled(false);
 progressBar.setIndeterminate(true);
@@ -475,7 +475,35 @@ logArea.append(s + "\n");
 logArea.setCaretPosition(logArea.getDocument().getLength());
 });
 }
-public static void main(String[] args) {
+    private String savedVersion = "MyFreshClient 1.21.11 (Fabric + HUD)";
+
+    private void loadConfig() {
+        File cfg = new File("launcher_config.properties");
+        if (!cfg.exists()) return;
+        try (FileInputStream fis = new FileInputStream(cfg)) {
+            Properties p = new Properties();
+            p.load(fis);
+            nickField.setText(p.getProperty("nick", ""));
+            int ram = Integer.parseInt(p.getProperty("ram", "4096"));
+            ramSlider.setValue(Math.max(1024, Math.min(16384, ram)));
+            ramLabel.setText("Выделенная RAM: " + ramSlider.getValue() + " МБ (" + String.format(Locale.US, "%.1f", ramSlider.getValue() / 1024.0) + " ГБ)");
+            savedVersion = p.getProperty("version", savedVersion);
+        } catch (Exception ignored) {}
+    }
+
+    private void saveConfig() {
+        try (FileOutputStream fos = new FileOutputStream("launcher_config.properties")) {
+            Properties p = new Properties();
+            p.setProperty("nick", nickField.getText().trim());
+            p.setProperty("ram", String.valueOf(ramSlider.getValue()));
+            if (versionBox.getSelectedItem() != null) {
+                p.setProperty("version", versionBox.getSelectedItem().toString());
+            }
+            p.store(fos, "MyFreshLauncher Config");
+        } catch (Exception ignored) {}
+    }
+
+    public static void main(String[] args) {
 SwingUtilities.invokeLater(() -> new MyLauncher().setVisible(true));
 }
 }
