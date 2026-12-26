@@ -35,6 +35,7 @@ public class MyLauncher extends JFrame {
     private final JLabel statusLabel = new JLabel("Загрузка списка версий Mojang...");
     private final JProgressBar progressBar = new JProgressBar(0, 100);
     private final JButton playButton = new JButton("ИГРАТЬ");
+    private final JButton themeButton = new JButton("Тема: Тёмная");
     private final JTextArea logArea = new JTextArea();
 
     private final List<List<String>> allVersions = new ArrayList<>();
@@ -42,13 +43,16 @@ public class MyLauncher extends JFrame {
     private final JPanel contentPanel = new JPanel(cardLayout);
     private String savedVersion = "MyFreshClient 1.21.11 (Fabric + HUD)";
     private String savedLoader = "Fabric + FPS Boost (Sodium)";
+    private boolean isDarkTheme = true;
 
-    private static final Color BG_DARK = new Color(18, 20, 26);
-    private static final Color BG_SIDEBAR = new Color(24, 27, 35);
-    private static final Color BG_CARD = new Color(30, 34, 44);
+    private final List<JPanel> darkPanels = new ArrayList<>();
+    private final List<JPanel> sidePanels = new ArrayList<>();
+    private final List<JPanel> cardPanels = new ArrayList<>();
+    private final List<JLabel> mainLabels = new ArrayList<>();
+    private final List<JLabel> dimLabels = new ArrayList<>();
+    private final List<JButton> cardButtons = new ArrayList<>();
+
     private static final Color ACCENT = new Color(64, 201, 128);
-    private static final Color TEXT_MAIN = new Color(240, 242, 248);
-    private static final Color TEXT_DIM = new Color(145, 152, 170);
 
     public MyLauncher() {
         setTitle("MyFreshLauncher Pro — Vanilla / Fabric / Forge / OptiFine");
@@ -65,18 +69,60 @@ public class MyLauncher extends JFrame {
         add(buildSidebar(), BorderLayout.WEST);
         add(buildMainArea(), BorderLayout.CENTER);
         loadConfig();
+        applyTheme();
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { saveConfig(); }
         });
         fetchVersionsAsync();
     }
 
+    private void applyTheme() {
+        Color bgDark = isDarkTheme ? new Color(18, 20, 26) : new Color(242, 244, 248);
+        Color bgSide = isDarkTheme ? new Color(24, 27, 35) : new Color(228, 232, 240);
+        Color bgCard = isDarkTheme ? new Color(30, 34, 44) : Color.WHITE;
+        Color textMain = isDarkTheme ? new Color(240, 242, 248) : new Color(24, 28, 36);
+        Color textDim = isDarkTheme ? new Color(145, 152, 170) : new Color(95, 105, 125);
+        Color borderCol = isDarkTheme ? new Color(60, 66, 85) : new Color(200, 206, 218);
+
+        contentPanel.setBackground(bgDark);
+        for (JPanel p : darkPanels) p.setBackground(bgDark);
+        for (JPanel p : sidePanels) p.setBackground(bgSide);
+        for (JPanel p : cardPanels) p.setBackground(bgCard);
+        for (JLabel l : mainLabels) l.setForeground(textMain);
+        for (JLabel l : dimLabels) l.setForeground(textDim);
+        for (JButton b : cardButtons) {
+            b.setBackground(bgCard);
+            b.setForeground(textMain);
+        }
+
+        nickField.setBackground(bgDark);
+        nickField.setForeground(textMain);
+        nickField.setCaretColor(textMain);
+        nickField.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderCol), new EmptyBorder(5, 10, 5, 10)));
+
+        versionBox.setBackground(bgDark);
+        versionBox.setForeground(textMain);
+        loaderBox.setBackground(bgDark);
+        loaderBox.setForeground(isDarkTheme ? ACCENT : new Color(28, 145, 85));
+
+        ramSlider.setBackground(bgCard);
+        ramLabel.setForeground(isDarkTheme ? ACCENT : new Color(28, 145, 85));
+        statusLabel.setForeground(textDim);
+        progressBar.setBackground(bgDark);
+
+        logArea.setBackground(isDarkTheme ? new Color(12, 14, 18) : new Color(250, 251, 253));
+        logArea.setForeground(isDarkTheme ? new Color(180, 230, 190) : new Color(30, 40, 55));
+
+        themeButton.setText(isDarkTheme ? "Тема: Тёмная (Переключить на светлую)" : "Тема: Светлая (Переключить на тёмную)");
+        repaint();
+    }
+
     private JPanel buildSidebar() {
         JPanel side = new JPanel();
         side.setPreferredSize(new Dimension(210, 540));
-        side.setBackground(BG_SIDEBAR);
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
         side.setBorder(new EmptyBorder(22, 16, 22, 16));
+        sidePanels.add(side);
 
         JLabel logo = new JLabel("MYFRESH");
         logo.setFont(new Font("Segoe UI", Font.BOLD, 24));
@@ -85,8 +131,8 @@ public class MyLauncher extends JFrame {
 
         JLabel badge = new JLabel("CLIENT & LAUNCHER");
         badge.setFont(new Font("Segoe UI", Font.BOLD, 11));
-        badge.setForeground(TEXT_DIM);
         badge.setAlignmentX(Component.LEFT_ALIGNMENT);
+        dimLabels.add(badge);
 
         side.add(logo);
         side.add(badge);
@@ -96,14 +142,14 @@ public class MyLauncher extends JFrame {
         side.add(Box.createVerticalStrut(8));
         side.add(navBtn("Папки и Моды", "folders"));
         side.add(Box.createVerticalStrut(8));
-        side.add(navBtn("Настройки Java", "settings"));
+        side.add(navBtn("Настройки и Тема", "settings"));
         side.add(Box.createVerticalStrut(8));
         side.add(navBtn("Консоль логов", "logs"));
 
         side.add(Box.createVerticalGlue());
         JLabel verInfo = new JLabel("Поддержка: Fabric / Sodium");
         verInfo.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        verInfo.setForeground(TEXT_DIM);
+        dimLabels.add(verInfo);
         side.add(verInfo);
         return side;
     }
@@ -112,37 +158,33 @@ public class MyLauncher extends JFrame {
         JButton b = new JButton(text);
         b.setMaximumSize(new Dimension(180, 40));
         b.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        b.setForeground(TEXT_MAIN);
-        b.setBackground(BG_CARD);
         b.setFocusPainted(false);
         b.setBorder(new EmptyBorder(8, 14, 8, 14));
         b.setHorizontalAlignment(SwingConstants.LEFT);
         b.setCursor(new Cursor(Cursor.HAND_CURSOR));
         b.addActionListener(e -> cardLayout.show(contentPanel, page));
+        cardButtons.add(b);
         return b;
     }
 
     private JPanel buildMainArea() {
-        contentPanel.setBackground(BG_DARK);
         contentPanel.add(buildPlayPage(), "play");
         contentPanel.add(buildFoldersPage(), "folders");
         contentPanel.add(buildSettingsPage(), "settings");
         contentPanel.add(buildLogsPage(), "logs");
 
         JPanel wrapper = new JPanel(new BorderLayout());
-        wrapper.setBackground(BG_DARK);
+        darkPanels.add(wrapper);
         wrapper.add(contentPanel, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new BorderLayout(12, 6));
-        bottom.setBackground(BG_SIDEBAR);
         bottom.setBorder(new EmptyBorder(12, 20, 12, 20));
+        sidePanels.add(bottom);
 
         statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        statusLabel.setForeground(TEXT_DIM);
 
         progressBar.setPreferredSize(new Dimension(600, 6));
         progressBar.setForeground(ACCENT);
-        progressBar.setBackground(BG_DARK);
         progressBar.setBorderPainted(false);
 
         playButton.setPreferredSize(new Dimension(180, 44));
@@ -167,78 +209,73 @@ public class MyLauncher extends JFrame {
 
     private JPanel buildPlayPage() {
         JPanel p = new JPanel();
-        p.setBackground(BG_DARK);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setBorder(new EmptyBorder(20, 28, 20, 28));
+        darkPanels.add(p);
 
         JLabel h1 = new JLabel("Профиль игрока и выбор ядра");
         h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        h1.setForeground(TEXT_MAIN); h1.setAlignmentX(Component.LEFT_ALIGNMENT);
+        h1.setAlignmentX(Component.LEFT_ALIGNMENT);
+        mainLabels.add(h1);
 
         JPanel card1 = createCard("Аккаунт (Оффлайн никнейм — пустое поле = случайный ник)");
-        nickField.setMaximumSize(new Dimension(568, 38)); nickField.setPreferredSize(new Dimension(568, 38)); nickField.setAlignmentX(Component.LEFT_ALIGNMENT);
-        nickField.setFont(new Font("Segoe UI", Font.BOLD, 15));
-        nickField.setBackground(BG_DARK);
-        nickField.setForeground(TEXT_MAIN);
-        nickField.setCaretColor(Color.WHITE);
-        nickField.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(60, 66, 85)), new EmptyBorder(5, 10, 5, 10)));
-        card1.add(nickField);
-
-        JPanel card2 = createCard("Версия игры (от 1.0 до новейших)");
-        versionBox.setMaximumSize(new Dimension(568, 38)); versionBox.setPreferredSize(new Dimension(568, 38)); versionBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        versionBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        versionBox.setBackground(BG_DARK);
-        versionBox.setForeground(TEXT_MAIN);
-        card2.add(versionBox);
-
-        JPanel card3 = createCard("Модификация / Загрузчик (FPS и Моды)");
-        loaderBox.setMaximumSize(new Dimension(568, 38)); loaderBox.setPreferredSize(new Dimension(568, 38)); loaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
-        loaderBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        loaderBox.setBackground(BG_DARK);
-        loaderBox.setForeground(ACCENT);
-        card3.add(loaderBox);
-
-        p.add(h1);
-        p.add(Box.createVerticalStrut(14));
-        p.add(card1);
-        p.add(Box.createVerticalStrut(12));
-        p.add(card2);
-        p.add(Box.createVerticalStrut(12));
-        p.add(card3);
-        return p;
-    }
-
-    private JPanel buildFoldersPage() {
-        JPanel p = new JPanel();
-        p.setBackground(BG_DARK);
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(new EmptyBorder(24, 28, 24, 28));
-
-        JLabel h1 = new JLabel("Директории клиента (.minecraft архитектура)");
-        h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        h1.setForeground(TEXT_MAIN); h1.setAlignmentX(Component.LEFT_ALIGNMENT);
-        p.add(h1);
-        p.add(Box.createVerticalStrut(16));
-
-        String[][] dirs = {
-            {"Папка модов (mods)", "run/mods"},
-            {"Ресурспаки (resourcepacks)", "run/resourcepacks"},
-            {"Шейдеры (shaderpacks)", "run/shaderpacks"},
-            {"Сохранения миров (saves)", "run/saves"},
-            {"Скриншоты (screenshots)", "run/screenshots"},
-            {"Профили Forge / OptiFine (versions)", "game_data/versions"}
-        };
+        nickField.setMaximumSize(new Dimension(568, 38));
+        nickField.setPreferredSize(new Dimension(568, 38));
+nickField.setFont(new Font("Segoe UI", Font.BOLD, 15));
+nickField.setAlignmentX(Component.LEFT_ALIGNMENT);
+card1.add(nickField);
+JPanel card2 = createCard("Версия игры (от 1.0 до новейших)");
+versionBox.setMaximumSize(new Dimension(568, 38));
+versionBox.setPreferredSize(new Dimension(568, 38));
+versionBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
+versionBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+card2.add(versionBox);
+JPanel card3 = createCard("Модификация / Загрузчик (FPS и Моды)");
+loaderBox.setMaximumSize(new Dimension(568, 38));
+loaderBox.setPreferredSize(new Dimension(568, 38));
+loaderBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
+loaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+card3.add(loaderBox);
+p.add(h1);
+p.add(Box.createVerticalStrut(14));
+p.add(card1);
+p.add(Box.createVerticalStrut(12));
+p.add(card2);
+p.add(Box.createVerticalStrut(12));
+p.add(card3);
+return p;
+}
+private JPanel buildFoldersPage() {
+JPanel p = new JPanel();
+p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+p.setBorder(new EmptyBorder(24, 28, 24, 28));
+darkPanels.add(p);
+JLabel h1 = new JLabel("Директории клиента (.minecraft архитектура)");
+h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
+h1.setAlignmentX(Component.LEFT_ALIGNMENT);
+mainLabels.add(h1);
+p.add(h1);
+p.add(Box.createVerticalStrut(16));
+String[][] dirs = {
+{"Папка модов (mods)", "run/mods"},
+{"Ресурспаки (resourcepacks)", "run/resourcepacks"},
+{"Шейдеры (shaderpacks)", "run/shaderpacks"},
+{"Сохранения миров (saves)", "run/saves"},
+{"Скриншоты (screenshots)", "run/screenshots"},
+{"Профили Forge / OptiFine (versions)", "game_data/versions"}
+};
 for (String[] d : dirs) {
 JButton btn = new JButton("Открыть: " + d[0]);
-btn.setMaximumSize(new Dimension(560, 40));
+btn.setMaximumSize(new Dimension(600, 40));
+btn.setPreferredSize(new Dimension(600, 40));
 btn.setFont(new Font("Segoe UI", Font.BOLD, 14));
-btn.setBackground(BG_CARD);
-btn.setForeground(TEXT_MAIN);
 btn.setFocusPainted(false);
+btn.setAlignmentX(Component.LEFT_ALIGNMENT);
 btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
 btn.addActionListener(e -> {
 try { Desktop.getDesktop().open(new File(d[1])); } catch (Exception ex) { log("Ошибка: " + ex.getMessage()); }
 });
+cardButtons.add(btn);
 p.add(btn);
 p.add(Box.createVerticalStrut(8));
 }
@@ -246,59 +283,76 @@ return p;
 }
 private JPanel buildSettingsPage() {
 JPanel p = new JPanel();
-p.setBackground(BG_DARK);
 p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
 p.setBorder(new EmptyBorder(24, 28, 24, 28));
-JLabel h1 = new JLabel("Настройки производительности и памяти");
+darkPanels.add(p);
+JLabel h1 = new JLabel("Настройки производительности и оформления");
 h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-h1.setForeground(TEXT_MAIN); h1.setAlignmentX(Component.LEFT_ALIGNMENT);
+h1.setAlignmentX(Component.LEFT_ALIGNMENT);
+mainLabels.add(h1);
 JPanel card = createCard("Оперативная память (JVM Heap)");
 ramLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
-ramLabel.setForeground(ACCENT);
+ramLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 ramSlider.setMajorTickSpacing(1024);
 ramSlider.setMinorTickSpacing(512);
 ramSlider.setSnapToTicks(true);
-ramSlider.setBackground(BG_CARD);
-ramSlider.setMaximumSize(new Dimension(560, 40));
+ramSlider.setMaximumSize(new Dimension(568, 40));
+ramSlider.setAlignmentX(Component.LEFT_ALIGNMENT);
 ramSlider.addChangeListener(e -> {
 int mb = ramSlider.getValue();
 ramLabel.setText("Выделенная RAM: " + mb + " МБ (" + String.format(Locale.US, "%.1f", mb / 1024.0) + " ГБ)");
 });
 card.add(ramLabel);
-card.add(Box.createVerticalStrut(8));
+card.add(Box.createVerticalStrut(6));
 card.add(ramSlider);
+JPanel themeCard = createCard("Оформление интерфейса лаунчера");
+themeButton.setMaximumSize(new Dimension(568, 38));
+themeButton.setPreferredSize(new Dimension(568, 38));
+themeButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
+themeButton.setFocusPainted(false);
+themeButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+themeButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+themeButton.addActionListener(e -> {
+isDarkTheme = !isDarkTheme;
+applyTheme();
+saveConfig();
+});
+cardButtons.add(themeButton);
+themeCard.add(themeButton);
 p.add(h1);
-p.add(Box.createVerticalStrut(18));
+p.add(Box.createVerticalStrut(16));
 p.add(card);
+p.add(Box.createVerticalStrut(14));
+p.add(themeCard);
 return p;
 }
 private JPanel buildLogsPage() {
 JPanel p = new JPanel(new BorderLayout(0, 8));
-p.setBackground(BG_DARK);
 p.setBorder(new EmptyBorder(20, 24, 20, 24));
+darkPanels.add(p);
 logArea.setEditable(false);
 logArea.setLineWrap(true);
 logArea.setWrapStyleWord(true);
-logArea.setBackground(new Color(12, 14, 18));
-logArea.setForeground(new Color(180, 230, 190));
 logArea.setFont(new Font("Consolas", Font.PLAIN, 12));
 p.add(new JScrollPane(logArea), BorderLayout.CENTER);
 JButton copyBtn = new JButton("Скопировать весь лог");
-copyBtn.setBackground(BG_CARD);
-copyBtn.setForeground(TEXT_MAIN);
 copyBtn.addActionListener(e -> Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(logArea.getText()), null));
+cardButtons.add(copyBtn);
 p.add(copyBtn, BorderLayout.SOUTH);
 return p;
 }
 private JPanel createCard(String title) {
 JPanel card = new JPanel();
-card.setBackground(BG_CARD);
 card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
 card.setBorder(new EmptyBorder(12, 16, 12, 16));
-card.setMaximumSize(new Dimension(600, 105)); card.setPreferredSize(new Dimension(600, 100)); card.setAlignmentX(Component.LEFT_ALIGNMENT);
+card.setMaximumSize(new Dimension(600, 105));
+card.setPreferredSize(new Dimension(600, 100));
+card.setAlignmentX(Component.LEFT_ALIGNMENT);
+cardPanels.add(card);
 JLabel lbl = new JLabel(title);
 lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
-lbl.setForeground(TEXT_DIM); lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+dimLabels.add(lbl);
 card.add(lbl);
 card.add(Box.createVerticalStrut(6));
 return card;
@@ -332,7 +386,7 @@ idx = json.indexOf(url, idx) + url.length();
 SwingUtilities.invokeLater(() -> {
 versionBox.removeAllItems();
 versionBox.addItem("MyFreshClient 1.21.11 (Fabric + HUD)");
-for (List<String> v : allVersions) versionBox.addItem(v.get(0));
+for (List v : allVersions) versionBox.addItem(v.get(0));
 versionBox.setSelectedItem(savedVersion);
 loaderBox.setSelectedItem(savedLoader);
 statusLabel.setText("Доступно версий: " + (allVersions.size() + 1) + " | Выбрано ядро: " + loaderBox.getSelectedItem());
@@ -375,7 +429,7 @@ while ((line = br.readLine()) != null) log(line);
 p.waitFor();
 } else {
 String verUrl = null;
-for (List<String> v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
+for (List v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
 if (verUrl != null) downloadAndRunGame(sel, verUrl, loader, fNick, ramMb);
 }
 } catch (Exception ex) {
@@ -450,7 +504,7 @@ client.send(HttpRequest.newBuilder(URI.create(assetUrl)).build(), HttpResponse.B
 if (idxFile.exists()) {
 SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка звуков и ассетов (" + assetId + ")..."));
 String idxJson = Files.readString(idxFile.toPath());
-List<String> hashes = new ArrayList<>();
+List hashes = new ArrayList<>();
 String hKey = (char)34 + "hash" + (char)34;
 int hPos = 0;
 while ((hPos = idxJson.indexOf(hKey, hPos)) >= 0) {
@@ -474,7 +528,7 @@ pool.shutdown();
 pool.awaitTermination(10, TimeUnit.MINUTES);
 }
 }
-List<String> cp = new ArrayList<>();
+List cp = new ArrayList<>();
 cp.add(clientJar.getAbsolutePath());
 int libPos = verJson.indexOf((char)34 + "libraries" + (char)34);
 SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка библиотек для " + verId + "..."));
@@ -498,7 +552,6 @@ else if (!path.contains("natives")) cp.add(lf.getAbsolutePath());
 }
 String mainClass = extractVal(verJson, "mainClass", 0);
 if (mainClass == null) mainClass = "net.minecraft.client.main.Main";
-// Если выбран Fabric, подключаем Fabric Loader из official Fabric Meta API
 if (loader.startsWith("Fabric")) {
 SwingUtilities.invokeLater(() -> statusLabel.setText("Подключение Fabric Loader для " + verId + "..."));
 try {
@@ -534,10 +587,10 @@ log("Fabric недоступен для версии " + verId + ", запуск
 log("Ошибка загрузки Fabric API: " + e.getMessage());
 }
 } else if (loader.startsWith("Forge") || loader.startsWith("OptiFine")) {
-log("Подсказка: для запуска " + loader + " установите его официальным инсталлятором в папку game_data (как .minecraft).");
+log("Подсказка: для запуска " + loader + " установите его официальным инсталлятором в папку game_data.");
 }
 SwingUtilities.invokeLater(() -> statusLabel.setText("Запуск Minecraft " + verId + " (" + loader + ")..."));
-List<String> cmd = List.of(
+List cmd = List.of(
 "java", "-Xmx" + ramMb + "M", "-Djava.library.path=" + natDir.getAbsolutePath(),
 "-cp", String.join(File.pathSeparator, cp), mainClass,
 "--username", nick, "--version", verId, "--gameDir", "run",
@@ -565,6 +618,7 @@ ramSlider.setValue(Math.max(1024, Math.min(16384, ram)));
 ramLabel.setText("Выделенная RAM: " + ramSlider.getValue() + " МБ (" + String.format(Locale.US, "%.1f", ramSlider.getValue() / 1024.0) + " ГБ)");
 savedVersion = p.getProperty("version", savedVersion);
 savedLoader = p.getProperty("loader", savedLoader);
+isDarkTheme = Boolean.parseBoolean(p.getProperty("darkTheme", "true"));
 } catch (Exception ignored) {}
 }
 private void saveConfig() {
@@ -572,6 +626,7 @@ try (FileOutputStream fos = new FileOutputStream("launcher_config.properties")) 
 Properties p = new Properties();
 p.setProperty("nick", nickField.getText().trim());
 p.setProperty("ram", String.valueOf(ramSlider.getValue()));
+p.setProperty("darkTheme", String.valueOf(isDarkTheme));
 if (versionBox.getSelectedItem() != null) p.setProperty("version", versionBox.getSelectedItem().toString());
 if (loaderBox.getSelectedItem() != null) p.setProperty("loader", loaderBox.getSelectedItem().toString());
 p.store(fos, "MyFreshLauncher Config");
