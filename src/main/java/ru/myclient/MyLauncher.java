@@ -113,7 +113,7 @@ public class MyLauncher extends JFrame {
         logArea.setBackground(isDarkTheme ? new Color(12, 14, 18) : new Color(250, 251, 253));
         logArea.setForeground(isDarkTheme ? new Color(180, 230, 190) : new Color(30, 40, 55));
 
-        themeButton.setText(isDarkTheme ? "Тема: Тёмная (Переключить на светлую)" : "Тема: Светлая (Переключить на тёмную)");
+        themeButton.setText(isDarkTheme ? "Тема: Тёмная" : "Тема: Светлая");
         repaint();
     }
 
@@ -142,7 +142,7 @@ public class MyLauncher extends JFrame {
         side.add(Box.createVerticalStrut(8));
         side.add(navBtn("Папки и Моды", "folders"));
         side.add(Box.createVerticalStrut(8));
-        side.add(navBtn("Настройки и Тема", "settings"));
+        side.add(navBtn("Настройки Java", "settings"));
         side.add(Box.createVerticalStrut(8));
         side.add(navBtn("Консоль логов", "logs"));
 
@@ -213,10 +213,28 @@ public class MyLauncher extends JFrame {
         p.setBorder(new EmptyBorder(20, 28, 20, 28));
         darkPanels.add(p);
 
+        JPanel topRow = new JPanel(new BorderLayout());
+        topRow.setMaximumSize(new Dimension(600, 38));
+        topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        darkPanels.add(topRow);
+
         JLabel h1 = new JLabel("Профиль игрока и выбор ядра");
         h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        h1.setAlignmentX(Component.LEFT_ALIGNMENT);
         mainLabels.add(h1);
+
+        themeButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        themeButton.setFocusPainted(false);
+        themeButton.setBorder(new EmptyBorder(6, 14, 6, 14));
+        themeButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        themeButton.addActionListener(e -> {
+            isDarkTheme = !isDarkTheme;
+            applyTheme();
+            saveConfig();
+        });
+        cardButtons.add(themeButton);
+
+        topRow.add(h1, BorderLayout.WEST);
+        topRow.add(themeButton, BorderLayout.EAST);
 
         JPanel card1 = createCard("Аккаунт (Оффлайн никнейм — пустое поле = случайный ник)");
         nickField.setMaximumSize(new Dimension(568, 38));
@@ -236,7 +254,7 @@ loaderBox.setPreferredSize(new Dimension(568, 38));
 loaderBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
 loaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 card3.add(loaderBox);
-p.add(h1);
+p.add(topRow);
 p.add(Box.createVerticalStrut(14));
 p.add(card1);
 p.add(Box.createVerticalStrut(12));
@@ -254,7 +272,7 @@ JLabel h1 = new JLabel("Директории клиента (.minecraft архи
 h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
 h1.setAlignmentX(Component.LEFT_ALIGNMENT);
 mainLabels.add(h1);
-p.add(h1);
+p.add(topRow);
 p.add(Box.createVerticalStrut(16));
 String[][] dirs = {
 {"Папка модов (mods)", "run/mods"},
@@ -319,7 +337,7 @@ saveConfig();
 });
 cardButtons.add(themeButton);
 themeCard.add(themeButton);
-p.add(h1);
+p.add(topRow);
 p.add(Box.createVerticalStrut(16));
 p.add(card);
 p.add(Box.createVerticalStrut(14));
