@@ -501,7 +501,7 @@ statusLabel.setText("Подготовка " + sel + " [" + loader + "] для " 
 final String fNick = nick;
 new Thread(() -> {
 try {
-if (loader.contains("Sodium")) {
+if (loader.contains("Sodium") && (sel.startsWith("MyFreshClient") || sel.matches("1\\.(1[4-9]|2\\d).*"))) {
 ensureSodiumInstalled(sel.startsWith("MyFreshClient") ? "1.21.11" : sel);
 }
 if (sel.startsWith("MyFreshClient")) {
@@ -640,7 +640,7 @@ else if (!path.contains("natives")) cp.add(lf.getAbsolutePath());
 }
 String mainClass = extractVal(verJson, "mainClass", 0);
 if (mainClass == null) mainClass = "net.minecraft.client.main.Main";
-if (loader.startsWith("Fabric")) {
+if (loader.startsWith("Fabric") && verId.matches("1\\.(1[4-9]|2\\d).*")) {
 SwingUtilities.invokeLater(() -> statusLabel.setText("Подключение Fabric Loader для " + verId + "..."));
 try {
 String fabJson = client.send(HttpRequest.newBuilder(URI.create("https://meta.fabricmc.net/v2/versions/loader/" + verId)).build(), HttpResponse.BodyHandlers.ofString()).body();
