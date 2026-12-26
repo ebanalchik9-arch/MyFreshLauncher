@@ -638,7 +638,29 @@ if (path.contains("natives-windows")) extractNatives(lf, natDir);
 else if (!path.contains("natives")) cp.add(lf.getAbsolutePath());
 }
 }
-String mainClass = extractVal(verJson, "mainClass", 0);
+String cleanJson = verJson.replace("${arch}", "64");
+        for (String suffix : new String[]{"-natives-windows.jar", "-natives-windows-64.jar"}) {
+            String target = suffix + (char)34;
+            int endUrl = 0;
+            while ((endUrl = cleanJson.indexOf(target, endUrl)) >= 0) {
+                int startUrl = cleanJson.lastIndexOf((char)34, endUrl);
+                if (startUrl >= 0) {
+                    String nUrl = cleanJson.substring(startUrl + 1, endUrl + suffix.length());
+                    if (nUrl.startsWith("http")) {
+                        String fName = nUrl.substring(nUrl.lastIndexOf('/') + 1);
+                        File nlf = new File("game_data/libraries/natives_cache/" + fName);
+                        if (!nlf.exists() || nlf.length() == 0) {
+                            nlf.getParentFile().mkdirs();
+                            try { client.send(HttpRequest.newBuilder(URI.create(nUrl)).build(), HttpResponse.BodyHandlers.ofFile(nlf.toPath())); } catch (Exception ignored) {}
+                        }
+                        if (nlf.exists()) extractNatives(nlf, natDir);
+                    }
+                }
+                endUrl += target.length();
+            }
+        }
+
+        String mainClass = extractVal(verJson, "mainClass", 0);
 if (mainClass == null) mainClass = "net.minecraft.client.main.Main";
 if (loader.startsWith("Fabric") && verId.matches("1\\.(1[4-9]|2\\d).*")) {
 SwingUtilities.invokeLater(() -> statusLabel.setText("Подключение Fabric Loader для " + verId + "..."));
