@@ -705,7 +705,7 @@ List<String> cmd = List.of(
 "-cp", String.join(File.pathSeparator, cp), mainClass,
 "--username", nick, "--version", verId, "--gameDir", "run",
 "--assetsDir", "game_data/assets", "--assetIndex", assetId,
-"--accessToken", "0", "--userType", "legacy"
+"--accessToken", "0", "--userType", "legacy", "--userProperties", "{}", "--uuid", "00000000-0000-0000-0000-000000000000"
 );
 ProcessBuilder pb = new ProcessBuilder(cmd);
 pb.redirectErrorStream(true);
