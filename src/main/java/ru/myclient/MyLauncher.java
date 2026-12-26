@@ -565,7 +565,25 @@ if (!out.exists()) Files.copy(zis, out.toPath(), StandardCopyOption.REPLACE_EXIS
 }
 } catch (Exception ignored) {}
 }
-private void downloadAndRunGame(String verId, String verUrl, String loader, String nick, int ramMb) throws Exception {
+    private String findJava8() {
+        String[] roots = {"C:\\Program Files\\Eclipse Adoptium", "C:\\Program Files\\Java", "C:\\Program Files (x86)\\Java", "game_data"};
+        for (String r : roots) {
+            File dir = new File(r);
+            if (!dir.exists() || !dir.isDirectory()) continue;
+            File[] subs = dir.listFiles();
+            if (subs == null) continue;
+            for (File sub : subs) {
+                String n = sub.getName().toLowerCase();
+                if (n.contains("8") || n.contains("1.8")) {
+                    File exe = new File(sub, "bin/java.exe");
+                    if (exe.exists()) return exe.getAbsolutePath();
+                }
+            }
+        }
+        return null;
+    }
+
+    private void downloadAndRunGame(String verId, String verUrl, String loader, String nick, int ramMb) throws Exception {
 HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
 SwingUtilities.invokeLater(() -> statusLabel.setText("Загрузка профиля " + verId + "..."));
 String verJson = client.send(HttpRequest.newBuilder(URI.create(verUrl)).build(), HttpResponse.BodyHandlers.ofString()).body();
