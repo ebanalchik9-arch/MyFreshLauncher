@@ -1,0 +1,44 @@
+plugins {
+    id 'fabric-loom' version '1.13-SNAPSHOT'
+    id 'maven-publish'
+}
+
+version = '1.0.0'
+group = 'ru.myclient'
+base { archivesName = 'MyFreshClient-1.21.11' }
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://fabricmc.net' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:1.21.11"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:0.18.4"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:0.141.3+1.21.11"
+}
+
+def pNick = project.findProperty('playerNick')?.toString()?.trim() ?: 'FreshPlayer'
+def pRam = project.findProperty('playerRam')?.toString()?.trim() ?: '4096M'
+
+loom {
+    runs {
+        client {
+            client()
+            setConfigName("Minecraft Client")
+            ideConfigGenerated(true)
+            runDir("run")
+            vmArgs("-Xmx${pRam}", "-javaagent:C:/Users/User/MinecraftGradle/game_data/authlib-injector.jar=https://authserver.ely.by/api/authlib-injector", "-Xms1024M", "-XX:+UseG1GC")
+            programArgs("--username", "${pNick}")
+        }
+    }
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") { expand "version": project.version }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
