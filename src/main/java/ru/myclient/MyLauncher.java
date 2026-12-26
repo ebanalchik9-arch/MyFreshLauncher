@@ -240,10 +240,23 @@ public class MyLauncher extends JFrame {
         return b;
     }
 
+        private JPanel centerWrap(JPanel inner) {
+        JPanel holder = new JPanel(new GridBagLayout());
+        darkPanels.add(holder);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.weightx = 1.0;
+        gbc.weighty = 1.0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        holder.add(inner, gbc);
+        return holder;
+    }
+
     private JPanel buildMainArea() {
-        contentPanel.add(buildPlayPage(), "play");
-        contentPanel.add(buildFoldersPage(), "folders");
-        contentPanel.add(buildSettingsPage(), "settings");
+        contentPanel.add(centerWrap(buildPlayPage()), "play");
+        contentPanel.add(centerWrap(buildFoldersPage()), "folders");
+        contentPanel.add(centerWrap(buildSettingsPage()), "settings");
         contentPanel.add(buildLogsPage(), "logs");
 
         JPanel wrapper = new JPanel(new BorderLayout());
@@ -285,20 +298,20 @@ h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
 h1.setAlignmentX(Component.LEFT_ALIGNMENT);
 mainLabels.add(h1);
 JPanel card1 = createCard("Аккаунт (Оффлайн никнейм — пустое поле = случайный ник)");
-nickField.setMaximumSize(new Dimension(568, 38));
-nickField.setPreferredSize(new Dimension(568, 38));
+nickField.setMaximumSize(new Dimension(688, 40));
+nickField.setPreferredSize(new Dimension(688, 40));
 nickField.setFont(new Font("Segoe UI", Font.BOLD, 15));
 nickField.setAlignmentX(Component.LEFT_ALIGNMENT);
 card1.add(nickField);
 JPanel card2 = createCard("Версия игры (от 1.0 до новейших)");
-versionBox.setMaximumSize(new Dimension(568, 38));
-versionBox.setPreferredSize(new Dimension(568, 38));
+versionBox.setMaximumSize(new Dimension(688, 40));
+versionBox.setPreferredSize(new Dimension(688, 40));
 versionBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
 versionBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 card2.add(versionBox);
 JPanel card3 = createCard("Модификация / Загрузчик (FPS и Моды)");
-loaderBox.setMaximumSize(new Dimension(568, 38));
-loaderBox.setPreferredSize(new Dimension(568, 38));
+loaderBox.setMaximumSize(new Dimension(688, 40));
+loaderBox.setPreferredSize(new Dimension(688, 40));
 loaderBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
 loaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 card3.add(loaderBox);
@@ -332,8 +345,8 @@ String[][] dirs = {
 };
 for (String[] d : dirs) {
 JButton btn = new JButton("Открыть: " + d[0]);
-btn.setMaximumSize(new Dimension(600, 40));
-btn.setPreferredSize(new Dimension(600, 40));
+btn.setMaximumSize(new Dimension(720, 42));
+btn.setPreferredSize(new Dimension(720, 42));
 btn.setFont(new Font("Segoe UI", Font.BOLD, 14));
 btn.setFocusPainted(false);
 btn.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -362,7 +375,7 @@ ramLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 ramSlider.setMajorTickSpacing(1024);
 ramSlider.setMinorTickSpacing(512);
 ramSlider.setSnapToTicks(true);
-ramSlider.setMaximumSize(new Dimension(568, 40));
+ramSlider.setMaximumSize(new Dimension(688, 40));
 ramSlider.setAlignmentX(Component.LEFT_ALIGNMENT);
 ramSlider.addChangeListener(e -> {
 int mb = ramSlider.getValue();
@@ -395,8 +408,8 @@ private JPanel createCard(String title) {
 JPanel card = new JPanel();
 card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
 card.setBorder(new EmptyBorder(12, 16, 12, 16));
-card.setMaximumSize(new Dimension(600, 105));
-card.setPreferredSize(new Dimension(600, 100));
+card.setMaximumSize(new Dimension(720, 108));
+card.setPreferredSize(new Dimension(720, 104));
 card.setAlignmentX(Component.LEFT_ALIGNMENT);
 cardPanels.add(card);
 JLabel lbl = new JLabel(title);
