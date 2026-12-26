@@ -218,6 +218,22 @@ public class MyLauncher extends JFrame {
         topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         darkPanels.add(topRow);
 
+        JPanel topRow = new JPanel(new BorderLayout());
+        topRow.setMaximumSize(new Dimension(600, 38));
+        topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        darkPanels.add(topRow);
+
+        themeButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        themeButton.setFocusPainted(false);
+        themeButton.setBorder(new EmptyBorder(6, 14, 6, 14));
+        themeButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        themeButton.addActionListener(e -> {
+            isDarkTheme = !isDarkTheme;
+            applyTheme();
+            saveConfig();
+        });
+        cardButtons.add(themeButton);
+
         JLabel h1 = new JLabel("Профиль игрока и выбор ядра");
         h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
         mainLabels.add(h1);
@@ -254,7 +270,7 @@ loaderBox.setPreferredSize(new Dimension(568, 38));
 loaderBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
 loaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
 card3.add(loaderBox);
-p.add(topRow);
+p.add(h1);
 p.add(Box.createVerticalStrut(14));
 p.add(card1);
 p.add(Box.createVerticalStrut(12));
@@ -272,7 +288,7 @@ JLabel h1 = new JLabel("Директории клиента (.minecraft архи
 h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
 h1.setAlignmentX(Component.LEFT_ALIGNMENT);
 mainLabels.add(h1);
-p.add(topRow);
+p.add(h1);
 p.add(Box.createVerticalStrut(16));
 String[][] dirs = {
 {"Папка модов (mods)", "run/mods"},
@@ -337,7 +353,7 @@ saveConfig();
 });
 cardButtons.add(themeButton);
 themeCard.add(themeButton);
-p.add(topRow);
+p.add(h1);
 p.add(Box.createVerticalStrut(16));
 p.add(card);
 p.add(Box.createVerticalStrut(14));
