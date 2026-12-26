@@ -59,7 +59,7 @@ public class MyLauncher extends JFrame {
         setLayout(new BorderLayout());
 
         for (String d : new String[]{"run", "run/mods", "run/resourcepacks", "run/shaderpacks", "run/saves", "run/screenshots", "game_data/versions", "game_data/libraries", "game_data/natives", "game_data/assets/indexes", "game_data/assets/objects"}) {
-            new File(d[1]).mkdirs();
+            new File(d).mkdirs();
         }
 
         add(buildSidebar(), BorderLayout.WEST);
