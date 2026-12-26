@@ -45,7 +45,7 @@ public class MyLauncher extends JFrame {
     private String savedVersion = "MyFreshClient 1.21.11 (Fabric + HUD)";
     private String savedLoader = "Fabric + FPS Boost (Sodium)";
     private boolean isDarkTheme = true;
-    private ThemeSwitch themeSwitch;
+    private ThemeSwitch themeSwitch; private JLabel themeLabel;
 
     private final List<JPanel> darkPanels = new ArrayList<>();
     private final List<JPanel> sidePanels = new ArrayList<>();
@@ -177,7 +177,7 @@ public class MyLauncher extends JFrame {
         logArea.setBackground(blend(new Color(250, 251, 253), new Color(12, 14, 18), t));
         logArea.setForeground(blend(new Color(30, 40, 55), new Color(180, 230, 190), t));
 
-        if (themeSwitch != null) themeSwitch.repaint();
+        if (themeSwitch != null) themeSwitch.repaint(); if (themeLabel != null) themeLabel.setText(isDarkTheme ? "Тёмная тема" : "Светлая тема");
         repaint();
     }
 
@@ -217,7 +217,7 @@ public class MyLauncher extends JFrame {
         themeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         sidePanels.add(themeRow);
 
-        JLabel tLbl = new JLabel("Тёмная тема");
+        themeLabel = new JLabel("Тёмная тема"); JLabel tLbl = themeLabel;
         tLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
         dimLabels.add(tLbl);
 
