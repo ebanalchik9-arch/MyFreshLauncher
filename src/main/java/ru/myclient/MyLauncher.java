@@ -59,7 +59,7 @@ public class MyLauncher extends JFrame {
         setLayout(new BorderLayout());
 
         for (String d : new String[]{"run", "run/mods", "run/resourcepacks", "run/shaderpacks", "run/saves", "run/screenshots", "game_data/versions", "game_data/libraries", "game_data/natives", "game_data/assets/indexes", "game_data/assets/objects"}) {
-            new File(d).mkdirs();
+            new File(d[1]).mkdirs();
         }
 
         add(buildSidebar(), BorderLayout.WEST);
@@ -332,7 +332,7 @@ idx = json.indexOf(url, idx) + url.length();
 SwingUtilities.invokeLater(() -> {
 versionBox.removeAllItems();
 versionBox.addItem("MyFreshClient 1.21.11 (Fabric + HUD)");
-for (List v : allVersions) versionBox.addItem(v.get(0));
+for (List<String> v : allVersions) versionBox.addItem(v.get(0));
 versionBox.setSelectedItem(savedVersion);
 loaderBox.setSelectedItem(savedLoader);
 statusLabel.setText("Доступно версий: " + (allVersions.size() + 1) + " | Выбрано ядро: " + loaderBox.getSelectedItem());
@@ -375,7 +375,7 @@ while ((line = br.readLine()) != null) log(line);
 p.waitFor();
 } else {
 String verUrl = null;
-for (List v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
+for (List<String> v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
 if (verUrl != null) downloadAndRunGame(sel, verUrl, loader, fNick, ramMb);
 }
 } catch (Exception ex) {
@@ -450,7 +450,7 @@ client.send(HttpRequest.newBuilder(URI.create(assetUrl)).build(), HttpResponse.B
 if (idxFile.exists()) {
 SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка звуков и ассетов (" + assetId + ")..."));
 String idxJson = Files.readString(idxFile.toPath());
-List hashes = new ArrayList<>();
+List<String> hashes = new ArrayList<>();
 String hKey = (char)34 + "hash" + (char)34;
 int hPos = 0;
 while ((hPos = idxJson.indexOf(hKey, hPos)) >= 0) {
@@ -474,7 +474,7 @@ pool.shutdown();
 pool.awaitTermination(10, TimeUnit.MINUTES);
 }
 }
-List cp = new ArrayList<>();
+List<String> cp = new ArrayList<>();
 cp.add(clientJar.getAbsolutePath());
 int libPos = verJson.indexOf((char)34 + "libraries" + (char)34);
 SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка библиотек для " + verId + "..."));
@@ -537,7 +537,7 @@ log("Ошибка загрузки Fabric API: " + e.getMessage());
 log("Подсказка: для запуска " + loader + " установите его официальным инсталлятором в папку game_data (как .minecraft).");
 }
 SwingUtilities.invokeLater(() -> statusLabel.setText("Запуск Minecraft " + verId + " (" + loader + ")..."));
-List cmd = List.of(
+List<String> cmd = List.of(
 "java", "-Xmx" + ramMb + "M", "-Djava.library.path=" + natDir.getAbsolutePath(),
 "-cp", String.join(File.pathSeparator, cp), mainClass,
 "--username", nick, "--version", verId, "--gameDir", "run",
