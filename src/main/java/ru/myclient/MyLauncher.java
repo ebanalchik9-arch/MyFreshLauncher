@@ -218,22 +218,6 @@ public class MyLauncher extends JFrame {
         topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         darkPanels.add(topRow);
 
-        JPanel topRow = new JPanel(new BorderLayout());
-        topRow.setMaximumSize(new Dimension(600, 38));
-        topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        darkPanels.add(topRow);
-
-        themeButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        themeButton.setFocusPainted(false);
-        themeButton.setBorder(new EmptyBorder(6, 14, 6, 14));
-        themeButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        themeButton.addActionListener(e -> {
-            isDarkTheme = !isDarkTheme;
-            applyTheme();
-            saveConfig();
-        });
-        cardButtons.add(themeButton);
-
         JLabel h1 = new JLabel("Профиль игрока и выбор ядра");
         h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
         mainLabels.add(h1);
