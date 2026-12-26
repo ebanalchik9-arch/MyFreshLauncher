@@ -1,0 +1,894 @@
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.glfw.GLFWVidMode;
+import org.lwjgl.opengl.*;
+import javax.imageio.ImageIO;
+import javax.sound.midi.*;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.net.*;
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.opengl.GL33.*;
+import static org.lwjgl.system.MemoryUtil.*;
+
+public class MinecraftMain {
+    static final int CW = 16, CH = 64, WMIN = -32;
+    static int SEED = 42, width = 1920, height = 1080, fps = 0, rDist = 5;
+    static String dim = "Overworld", gameMode = "Survival", difficulty = "Normal", playerName = "Steve";
+    static String serverIp = "127.0.0.1";
+    static int serverPort = 25565;
+    static float fov = 75f, sens = 1.0f, tod = 0.28f, cloudOff = 0f;
+    static boolean isMultiplayer = false, bobbing = true, autoJump = false, musicOn = true;
+
+    static Socket netSocket;
+    static PrintWriter netOut;
+    static final Map<String, float[]> netPlayers = new ConcurrentHashMap<String, float[]>();
+
+    static class Item {
+        final int id, baseCol, drop, tier, dmg, food, fuel, dur, aSlot, def, tT, tS, tB;
+        final String name, tool, tType, ui, bucket;
+        final boolean solid, liq, light, tnt, flint, lava, hidden;
+        final float hard, spd;
+        Item(int id, String n, int col, boolean sol, boolean liq, float hard, String tool, int tier, int drop,
+             String tType, float spd, int dmg, int dur, int food, int fuel, int aSlot, int def, String ui,
+             boolean light, boolean tnt, boolean flint, String bucket, boolean hid, int tT, int tS, int tB) {
+            this.id = id; this.name = n; this.baseCol = col; this.solid = sol; this.liq = liq; this.hard = hard;
+            this.tool = tool; this.tier = tier; this.drop = drop; this.tType = tType; this.spd = spd; this.dmg = dmg;
+            this.dur = dur; this.food = food; this.fuel = fuel; this.aSlot = aSlot; this.def = def; this.ui = ui;
+            this.light = light; this.tnt = tnt; this.flint = flint; this.bucket = bucket; this.hidden = hid;
+            this.tT = tT; this.tS = tS; this.tB = tB; this.lava = (id == 111);
+        }
+    }
+    static class Slot {
+        int id, cnt, dur;
+        Slot(int id, int cnt) { this.id = id; this.cnt = cnt; this.dur = ITEMS[id] != null ? ITEMS[id].dur : 0; }
+        Slot(int id, int cnt, int dur) { this.id = id; this.cnt = cnt; this.dur = dur; }
+    }
+    static class Recipe {
+        final int w, h, out, cnt; final int[] pat;
+        Recipe(int w, int h, int out, int cnt, int... pat) { this.w = w; this.h = h; this.out = out; this.cnt = cnt; this.pat = pat; }
+    }
+    static class Smelt { final int out; final float time; Smelt(int o, float t) { out = o; time = t; } }
+    static class Chunk {
+        final int cx, cz; final byte[] b = new byte[CW * (CH - WMIN + 1) * CW];
+        int vao, vbo, count = 0; boolean dirty = true;
+        Chunk(int cx, int cz) { this.cx = cx; this.cz = cz; }
+    }
+    static class Mob {
+        String type; float x, y, z, vy, yaw, hp, hurt, atk, wander, fuse, anim; boolean hostile;
+        Mob(String t, float x, float y, float z, float hp, boolean h) {
+            this.type = t; this.x = x; this.y = y; this.z = z; this.hp = hp; this.hostile = h;
+            this.yaw = (float)(Math.random() * 6.28); this.wander = 2f;
+        }
+    }
+    static class Arrow {
+        float x, y, z, vx, vy, vz, life = 3f; int dmg;
+        Arrow(float x, float y, float z, float vx, float vy, float vz, int d) { this.x=x; this.y=y; this.z=z; this.vx=vx; this.vy=vy; this.vz=vz; dmg=d; }
+    }
+    static class Drop {
+        int id, cnt, dur; float x, y, z, vy = 5f, age = 0f;
+        Drop(int id, int cnt, int dur, float x, float y, float z) { this.id=id; this.cnt=cnt; this.dur=dur; this.x=x; this.y=y; this.z=z; }
+    }
+
+    static final Item[] ITEMS = new Item[150];
+    static final List<Recipe> RECIPES = new ArrayList<Recipe>();
+    static final Map<Integer, Smelt> SMELT = new HashMap<Integer, Smelt>();
+    static final Map<String, Map<Long, Byte>> mods = new HashMap<String, Map<Long, Byte>>();
+    static final Map<Long, Slot[]> chests = new ConcurrentHashMap<Long, Slot[]>();
+    static final Map<Long, Chunk> chunks = new ConcurrentHashMap<Long, Chunk>();
+    static final List<Mob> mobs = new ArrayList<Mob>();
+    static final List<Arrow> arrows = new ArrayList<Arrow>();
+    static final List<Drop> drops = new ArrayList<Drop>();
+    static final Slot[] inv = new Slot[36], armor = new Slot[4], craft = new Slot[9];
+    static Slot[] activeChest = null; static Slot cursor = null, fIn = null, fFuel = null, fOut = null;
+    static float fBurn = 0f, fMaxBurn = 1f, fProg = 0f, fMaxProg = 2.2f;
+    static final String CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+    static final int[] CHAR_W = new int[512];
+
+    static void regB(int id, String n, int c, float h, String t, int tr, int d, int tT, int tS, int tB) {
+        ITEMS[id] = new Item(id, n, c, true, false, h, t, tr, d, null, 1f, 1, 0, 0, 0, 0, 0, null, false, false, false, null, false, tT, tS, tB);
+    }
+    static void regT(int id, String n, int c, String tt, int tr, float sp, int dm, int du, int tl) {
+        ITEMS[id] = new Item(id, n, c, false, false, 0f, null, tr, 0, tt, sp, dm, du, 0, 0, 0, 0, null, false, false, false, null, false, tl, tl, tl);
+    }
+    static void regA(int id, String n, int c, int sl, int df, int du, int tl) {
+        ITEMS[id] = new Item(id, n, c, false, false, 0f, null, 0, 0, null, 1f, 1, du, 0, 0, sl, df, null, false, false, false, null, false, tl, tl, tl);
+    }
+    static void regM(int id, String n, int c, int fd, int fl, String bk, int tl) {
+        ITEMS[id] = new Item(id, n, c, false, false, 0f, null, 0, 0, null, 1f, 1, 0, fd, fl, 0, 0, null, false, false, id==32, bk, false, tl, tl, tl);
+    }
+
+    static void initAll() {
+        for (String d : new String[]{"Overworld", "Nether", "End"}) mods.put(d, new ConcurrentHashMap<Long, Byte>());
+        for (String d : new String[]{"saves", "resourcepacks", "shaderpacks", "mods", "screenshots"}) { File f = new File(d); if (!f.exists()) f.mkdirs(); }
+
+        regB(1,"Grass Block",0x5E9D3E,0.6f,"shovel",0,2,0,1,2); regB(2,"Dirt",0x866043,0.5f,"shovel",0,2,2,2,2);
+        regB(3,"Stone",0x7D7D7D,1.5f,"pick",1,7,3,3,3); regB(4,"Oak Log",0x6D5532,2.0f,"axe",0,4,5,4,5);
+        regB(5,"Oak Leaves",0x3E7E2C,0.2f,"any",0,24,6,6,6); regB(6,"Oak Planks",0xA2824E,2.0f,"axe",0,6,7,7,7);
+        regB(7,"Cobblestone",0x7A7A7A,2.0f,"pick",1,7,8,8,8);
+        ITEMS[8] = new Item(8,"Crafting Table",0x966C3A,true,false,2.5f,"axe",0,8,null,1f,1,0,0,0,0,0,"craft3",false,false,false,null,false,9,10,7);
+        regB(9,"Sand",0xDBCFA3,0.5f,"shovel",0,9,11,11,11); regB(10,"Coal Ore",0x3A3A3A,3.0f,"pick",1,14,12,12,12);
+        regB(11,"Iron Ore",0xD4AF93,3.0f,"pick",2,11,13,13,13); regB(12,"Diamond Ore",0x4ADACD,3.0f,"pick",3,16,14,14,14);
+        regB(13,"Bedrock",0x2D2D2D,9999f,"none",99,0,15,15,15); regM(14,"Coal",0x222224,0,24,null,12);
+        regM(15,"Iron Ingot",0xD8DADC,0,0,null,13); regM(16,"Diamond",0x4AE1D7,0,0,null,14); regM(17,"Stick",0x80582C,0,3,null,4);
+        regT(18,"Wooden Pickaxe",0x9E7842,"pick",1,2f,2,59,7); regT(19,"Stone Pickaxe",0x7A7A7A,"pick",2,4f,3,131,8);
+        regT(20,"Iron Pickaxe",0xD8DADC,"pick",3,6f,4,250,13); regT(21,"Diamond Pickaxe",0x4AE1D7,"pick",4,8f,5,1561,14);
+        regT(22,"Stone Sword",0x7A7A7A,"sword",2,1f,5,131,8);
+        ITEMS[23] = new Item(23,"Furnace",0x7A7A7A,true,false,3.5f,"pick",1,23,null,1f,1,0,0,0,0,0,"furnace",false,false,false,null,false,18,17,18);
+        regM(24,"Apple",0xC62E2A,4,0,null,30);
+        ITEMS[25] = new Item(25,"Torch",0xF5C341,false,false,0.1f,"any",0,25,null,1f,1,0,0,0,0,0,null,true,false,false,null,false,21,21,21);
+        ITEMS[26] = new Item(26,"Chest",0x986A30,true,false,2.5f,"axe",0,26,null,1f,1,0,0,0,0,0,"chest",false,false,false,null,false,20,19,20);
+        regB(27,"Red Bed",0xAC2C2C,0.2f,"any",0,27,39,39,7); regB(28,"Dirt Path",0x947941,0.65f,"shovel",0,2,49,1,2);
+        regB(29,"Bell",0xE0BA2C,5.0f,"pick",1,29,48,48,48); regB(30,"Enchanting Table",0x30264E,5.0f,"pick",1,30,22,22,22);
+        regB(31,"Obsidian",0x1A142A,12.0f,"pick",4,31,22,22,22); regM(32,"Flint and Steel",0xB9BCC0,0,0,null,13);
+        regB(33,"Nether Portal",0x8E2DD7,9999f,"none",99,0,22,22,22); regB(34,"Netherrack",0x6C2A2A,0.4f,"pick",1,34,36,36,36);
+        regB(35,"Nether Bricks",0x361C21,2.0f,"pick",1,35,31,31,31); regB(36,"End Portal Frame",0x407260,9999f,"none",99,0,55,55,55);
+        regM(37,"Eye of Ender",0x34BC88,0,0,null,33); regB(38,"End Portal",0x0F141E,9999f,"none",99,0,15,15,15);
+        regB(39,"End Stone",0xDADEA2,3.0f,"pick",1,39,38,38,38);
+        ITEMS[40] = new Item(40,"Glass",0xD2EBF5,true,false,0.3f,"any",0,0,null,1f,1,0,0,0,0,0,null,false,false,false,null,false,23,23,23);
+        regA(41,"Iron Helmet",0xD8DADC,1,2,165,13); regA(42,"Iron Chestplate",0xD8DADC,2,6,240,13);
+        regA(43,"Iron Leggings",0xD8DADC,3,5,225,13); regA(44,"Iron Boots",0xD8DADC,4,2,195,13);
+        regA(45,"Diamond Chestplate",0x4AE1D7,2,8,528,14); regM(46,"Blaze Rod",0xEBAC26,0,60,null,16);
+        regB(47,"Gold Ore",0xEBC634,3.0f,"pick",2,47,16,16,16); regM(48,"Gold Ingot",0xEEC836,0,0,null,16);
+        regB(49,"Redstone Ore",0xC62020,3.0f,"pick",2,50,34,34,34); regM(50,"Redstone Dust",0xC61C1C,0,0,null,34);
+        regB(51,"Lapis Ore",0x2A54C3,3.0f,"pick",2,52,35,35,35); regM(52,"Lapis Lazuli",0x2A54C3,0,0,null,35);
+        regB(53,"Emerald Ore",0x2CC654,3.0f,"pick",3,54,33,33,33); regM(54,"Emerald",0x2CC654,0,0,null,33);
+        regB(55,"Glowstone",0xEBCA6C,0.3f,"any",0,55,37,37,37); regB(56,"Soul Sand",0x513E32,0.5f,"shovel",0,56,2,2,2);
+        regB(57,"Bricks",0x965242,2.0f,"pick",1,57,31,31,31); regB(58,"Bookshelf",0xA2824E,1.5f,"axe",0,58,7,32,7);
+        ITEMS[59] = new Item(59,"TNT",0xCD362C,true,false,0.1f,"any",0,59,null,1f,1,0,0,0,0,0,null,false,true,false,null,false,30,30,30);
+        regB(60,"Block of Iron",0xD8DADC,5.0f,"pick",2,60,47,47,47); regB(61,"Block of Gold",0xEEC836,3.0f,"pick",2,61,48,48,48);
+        regB(62,"Block of Diamond",0x4AE1D7,5.0f,"pick",3,62,46,46,46); regB(63,"Block of Emerald",0x2CC654,5.0f,"pick",3,63,33,33,33);
+        regB(64,"Block of Redstone",0xB9201C,5.0f,"pick",1,64,39,39,39); regB(65,"Stone Bricks",0x7A7A7C,1.5f,"pick",1,65,45,45,45);
+        regB(66,"Mossy Cobble",0x62765C,2.0f,"pick",1,66,8,8,8); regB(67,"Wool",0xE8EAEC,0.8f,"any",0,67,24,24,24);
+        regB(68,"Jack o'Lantern",0xD78020,1.0f,"axe",0,68,37,37,37); regM(69,"Golden Apple",0xEEC836,12,0,null,16);
+        regT(70,"Diamond Sword",0x4AE1D7,"sword",4,1f,7,1561,14); regT(71,"Iron Sword",0xD8DADC,"sword",3,1f,6,250,13);
+        regT(72,"Golden Sword",0xEEC836,"sword",1,1f,4,32,16); regT(73,"Golden Pickaxe",0xEEC836,"pick",1,12f,2,32,16);
+        regA(74,"Diamond Helmet",0x4AE1D7,1,3,363,14); regA(75,"Diamond Leggings",0x4AE1D7,3,6,495,14);
+        regA(76,"Diamond Boots",0x4AE1D7,4,3,429,14); regB(77,"Ancient Debris",0x5F413A,10.0f,"pick",4,77,4,4,4);
+        regM(78,"Netherite Scrap",0x6C4A40,0,0,null,4); regM(79,"Netherite Ingot",0x443E42,0,0,null,15);
+        regB(80,"Netherite Block",0x3E383C,12.0f,"pick",4,80,15,15,15); regT(81,"Netherite Pickaxe",0x443E42,"pick",5,9f,6,2031,15);
+        regT(82,"Netherite Sword",0x443E42,"sword",5,1f,8,2031,15); regA(83,"Netherite Chestplate",0x443E42,2,8,592,15);
+        regB(84,"Crying Obsidian",0x301658,12.0f,"pick",4,84,22,22,22); regB(85,"Copper Ore",0xCD7048,3.0f,"pick",1,86,13,13,13);
+        regM(86,"Copper Ingot",0xC66C48,0,0,null,13); regB(87,"Block of Copper",0xC06844,3.0f,"pick",1,87,31,31,31);
+        regB(88,"Oxidized Copper",0x529E84,3.0f,"pick",1,88,55,55,55); regB(89,"Amethyst Block",0x8858BA,1.5f,"pick",1,89,22,22,22);
+        regM(90,"Amethyst Shard",0xA569D7,0,0,null,22); regB(91,"Deepslate",0x4E4E52,3.0f,"pick",1,91,3,3,3);
+regB(92,"Sculk",0x10242E,0.6f,"any",0,92,22,22,22); regB(93,"Cherry Log",0x442E32,2.0f,"axe",0,93,27,25,27);
+regB(94,"Cherry Planks",0xE0A2B0,2.0f,"axe",0,94,27,27,27); regB(95,"Cherry Leaves",0xE8A8C2,0.2f,"any",0,24,26,26,26);
+regB(96,"Bamboo Planks",0xC6B452,2.0f,"axe",0,96,52,52,52); regB(97,"Tuff Bricks",0x60645E,1.5f,"pick",1,97,45,45,45);
+regB(98,"Copper Bulb",0xDA883E,3.0f,"pick",1,98,37,37,37); regT(99,"Mace",0x8E94A2,"sword",5,1f,9,500,47);
+regB(100,"Resin Block",0xD46C22,0.5f,"any",0,100,37,37,37); regB(101,"Pale Oak Planks",0xD4D0CC,2.0f,"axe",0,101,52,52,52);
+regM(102,"Totem of Undying",0xE4C648,0,0,null,48); regB(103,"Oak Slab",0xA2824E,2.0f,"axe",0,103,7,7,7);
+regB(104,"Cobble Slab",0x7A7A7A,2.0f,"pick",1,104,8,8,8); regB(105,"Oak Stairs",0xA2824E,2.0f,"axe",0,105,7,7,7);
+regB(106,"Cobble Stairs",0x7A7A7A,2.0f,"pick",1,106,8,8,8); regB(107,"Cherry Stairs",0xE0A2B0,2.0f,"axe",0,107,27,27,27);
+regB(108,"Oak Fence",0xA2824E,2.0f,"axe",0,108,7,7,7); regB(109,"Oak Door",0x98723A,3.0f,"axe",0,109,7,7,7);
+ITEMS[110] = new Item(110,"Water",0x306CDA,false,true,9999f,"none",99,0,null,1f,0,0,0,0,0,0,null,false,false,false,null,false,28,28,28);
+ITEMS[111] = new Item(111,"Lava",0xE25C18,false,true,9999f,"none",99,0,null,1f,0,0,0,0,0,0,null,true,false,false,null,false,29,29,29);
+regB(112,"Farmland",0x583A22,0.6f,"shovel",0,2,2,2,2); regB(113,"Wheat Crops",0xCDB234,0.1f,"any",0,24,41,41,41);
+regB(114,"Hay Bale",0xC6A62E,0.5f,"any",0,114,41,41,41); regB(115,"Lantern",0xF5BC44,3.5f,"pick",0,115,21,21,21);
+regB(116,"Campfire",0xEB7C22,2.0f,"axe",0,14,29,4,4); regT(117,"Wooden Axe",0x9E7842,"axe",1,2f,3,59,7);
+regT(118,"Stone Axe",0x7A7A7A,"axe",2,4f,4,131,8); regT(119,"Iron Axe",0xD8DADC,"axe",3,6f,5,250,13);
+regT(120,"Diamond Axe",0x4AE1D7,"axe",4,8f,6,1561,14); regT(121,"Netherite Axe",0x443E42,"axe",5,9f,7,2031,15);
+regT(122,"Iron Shovel",0xD8DADC,"shovel",3,6f,2,250,13); regT(123,"Diamond Shovel",0x4AE1D7,"shovel",4,8f,3,1561,14);
+regT(124,"Bow",0x885C2E,"bow",0,1f,4,384,4); regM(125,"Arrow",0xC6C6CA,0,0,null,17);
+regM(126,"Raw Beef",0xB23E3A,3,0,null,39); regM(127,"Cooked Steak",0x733C23,8,0,null,2);
+regM(128,"Raw Porkchop",0xDA7676,3,0,null,26); regM(129,"Cooked Porkchop",0xA87040,8,0,null,7);
+regA(130,"Netherite Helmet",0x443E42,1,3,407,15); regA(131,"Netherite Leggings",0x443E42,3,6,555,15);
+regA(132,"Netherite Boots",0x443E42,4,3,481,15); regM(135,"Charcoal",0x2D2A26,0,24,null,12);
+regM(136,"Bucket",0xC0C4CA,0,0,"empty",47); regM(137,"Water Bucket",0x3A7DE8,0,0,"water",28);
+regM(138,"Lava Bucket",0xE8621C,0,100,"lava",29);
+RECIPES.add(new Recipe(1,1,6,4,4)); RECIPES.add(new Recipe(1,1,94,4,93));
+RECIPES.add(new Recipe(2,2,8,1,6,6,6,6)); RECIPES.add(new Recipe(2,2,8,1,94,94,94,94));
+RECIPES.add(new Recipe(1,2,17,4,6,6)); RECIPES.add(new Recipe(1,2,17,4,94,94));
+RECIPES.add(new Recipe(1,2,25,4,14,17)); RECIPES.add(new Recipe(1,2,25,4,135,17));
+RECIPES.add(new Recipe(3,2,136,1,15,0,15,0,15,0));
+RECIPES.add(new Recipe(3,3,23,1,7,7,7,7,0,7,7,7,7)); RECIPES.add(new Recipe(3,3,26,1,6,6,6,6,0,6,6,6,6));
+RECIPES.add(new Recipe(3,2,27,1,67,67,67,6,6,6)); RECIPES.add(new Recipe(3,3,30,1,0,16,0,16,31,16,31,31,31));
+RECIPES.add(new Recipe(2,2,32,1,15,0,0,7)); RECIPES.add(new Recipe(1,2,37,2,46,16));
+RECIPES.add(new Recipe(3,3,18,1,6,6,6,0,17,0,0,17,0)); RECIPES.add(new Recipe(3,3,19,1,7,7,7,0,17,0,0,17,0));
+RECIPES.add(new Recipe(3,3,20,1,15,15,15,0,17,0,0,17,0)); RECIPES.add(new Recipe(3,3,21,1,16,16,16,0,17,0,0,17,0));
+RECIPES.add(new Recipe(1,3,22,1,7,7,17)); RECIPES.add(new Recipe(1,3,71,1,15,15,17)); RECIPES.add(new Recipe(1,3,70,1,16,16,17));
+RECIPES.add(new Recipe(3,2,41,1,15,15,15,15,0,15)); RECIPES.add(new Recipe(3,3,42,1,15,0,15,15,15,15,15,15,15));
+RECIPES.add(new Recipe(3,3,43,1,15,15,15,15,0,15,15,0,15)); RECIPES.add(new Recipe(3,2,44,1,15,0,15,15,0,15));
+RECIPES.add(new Recipe(3,3,45,1,16,0,16,16,16,16,16,16,16)); RECIPES.add(new Recipe(3,3,59,1,50,9,50,9,50,9,50,9,50));
+SMELT.put(11,new Smelt(15,2.2f)); SMELT.put(47,new Smelt(48,2.2f)); SMELT.put(85,new Smelt(86,2.2f));
+SMELT.put(77,new Smelt(78,3.2f)); SMELT.put(9,new Smelt(40,1.8f)); SMELT.put(4,new Smelt(135,1.8f));
+SMELT.put(7,new Smelt(3,1.8f)); SMELT.put(126,new Smelt(127,2.0f)); SMELT.put(128,new Smelt(129,2.0f));
+}
+static int atlasTex, fontTex;
+static int rgba(int r, int g, int b) { return (255 << 24) | (Math.max(0, Math.min(255, b)) << 16) | (Math.max(0, Math.min(255, g)) << 8) | Math.max(0, Math.min(255, r)); }
+static int hexC(int h) { return rgba((h>>16)&255, (h>>8)&255, h&255); }
+static int mixC(int c1, int c2, float t) {
+return rgba((int)((c1&255)+((c2&255)-(c1&255))*t), (int)(((c1>>8)&255)+(((c2>>8)&255)-((c1>>8)&255))*t), (int)(((c1>>16)&255)+(((c2>>16)&255)-((c1>>16)&255))));
+}
+    static void noise32(int[] px, int t, int hex, float c, int s) {
+        int b = hexC(hex), ox = (t % 16) * 32, oy = (t / 16) * 32;
+        for (int x = 0; x < 32; x++) {
+            for (int y = 0; y < 32; y++) {
+                float d = ((Math.abs(x * 374761393 + y * 668265263 + s * 1442695041) % 100) / 100f - 0.5f) * 2f * c;
+                px[(oy + y) * 512 + ox + x] = d >= 0 ? mixC(b, 0xFFFFFFFF, d * 0.42f) : mixC(b, 0xFF000000, -d);
+            }
+        }
+        }
+    
+static void rect32(int[] px, int t, int x, int y, int w, int h, int hex) {
+int c = hexC(hex), ox = (t%16)*32, oy = (t/16)*32;
+for (int ix=x;ix<x+w&&ix<32;ix++) for (int iy=y;iy<y+h&&iy<32;iy++) px[(oy+iy)*512 + ox+ix] = c;
+}
+static void buildAtlas() {
+int[] px = new int[512*512];
+noise32(px,0,0x5E9D3E,0.14f,11); noise32(px,1,0x866043,0.15f,30); rect32(px,1,0,0,32,6,0x5E9D3E);
+for (int i=0;i<32;i+=4) rect32(px,1,i,6,2,(i%8==0)?4:2,0x4E8832);
+noise32(px,2,0x866043,0.15f,40); noise32(px,3,0x7D7D7D,0.13f,70); noise32(px,4,0x6D5532,0.14f,120);
+for (int x=3;x<30;x+=6) rect32(px,4,x,0,2,32,0x48361E);
+noise32(px,5,0xB69460,0.10f,125); noise32(px,6,0x3E7E2C,0.28f,140); noise32(px,7,0xA2824E,0.09f,100);
+for (int y=7;y<32;y+=8) rect32(px,7,0,y,32,1,0x6E5530);
+noise32(px,8,0x7A7A7A,0.20f,85); for (int y=7;y<32;y+=8) rect32(px,8,0,y,32,2,0x4E4E4E);
+noise32(px,9,0x966C3A,0.09f,180); rect32(px,9,10,0,2,32,0x4A3318); rect32(px,9,0,10,32,2,0x4A3318);
+noise32(px,10,0x966C3A,0.09f,185); rect32(px,10,7,8,4,12,0xBEC3C8); noise32(px,11,0xDBCFA3,0.11f,55);
+int[] oT = new int[]{12,13,14,16,33,34,35}; int[] oC = new int[]{0x222224,0xD4AF93,0x4ADACD,0xFCEE4B,0x17DD62,0xAA1818,0x1E46A5};
+for (int i=0;i<oT.length;i++) { noise32(px,oT[i],0x7D7D7D,0.11f,160+i); rect32(px,oT[i],5,6,6,4,oC[i]); rect32(px,oT[i],19,16,6,5,oC[i]); }
+noise32(px,15,0x2D2D2D,0.38f,99); noise32(px,17,0x787878,0.13f,190); rect32(px,17,8,6,16,6,0x1E1E1E); rect32(px,17,8,18,16,10,0x222222);
+noise32(px,18,0x787878,0.13f,195); noise32(px,19,0xA47227,0.11f,200); rect32(px,19,0,12,32,2,0x3A2610); rect32(px,19,14,10,4,6,0xDCDCDC);
+noise32(px,20,0xA47227,0.11f,205); noise32(px,21,0xFFD741,0.16f,210); noise32(px,22,0x1A142A,0.16f,220);
+noise32(px,23,0xDCEEF5,0.04f,230); rect32(px,23,0,0,32,2,0xFFFFFF); noise32(px,24,0xEEF2F6,0.06f,240);
+noise32(px,25,0x442E32,0.11f,250); noise32(px,26,0xE8A8C2,0.20f,260); noise32(px,27,0xE49EB2,0.09f,270);
+noise32(px,28,0x306CDA,0.13f,280); noise32(px,29,0xE25C18,0.26f,290);
+noise32(px,30,0xCD362C,0.09f,300); rect32(px,30,0,10,32,12,0xEEEEEE); rect32(px,30,6,12,20,8,0x141414);
+noise32(px,31,0x9C4B3B,0.13f,310); noise32(px,32,0xA2824E,0.08f,320); rect32(px,32,2,4,28,10,0x261E18);
+noise32(px,36,0x6F2626,0.22f,360); noise32(px,37,0xFFDC64,0.18f,370); noise32(px,38,0xDFDF9F,0.14f,380);
+noise32(px,39,0xA52824,0.14f,390); noise32(px,41,0xF8C628,0.14f,410); noise32(px,45,0x7A7A7A,0.10f,450);
+noise32(px,46,0x5CE8E0,0.08f,460); noise32(px,47,0xE2E2E2,0.07f,470); noise32(px,48,0xFCEE4B,0.08f,480);
+noise32(px,49,0x947941,0.10f,490); noise32(px,52,0xC4B47C,0.08f,520); noise32(px,55,0x629E96,0.16f,550);
+ByteBuffer buf = BufferUtils.createByteBuffer(5125124); buf.asIntBuffer().put(px);
+atlasTex = glGenTextures(); glBindTexture(GL_TEXTURE_2D, atlasTex);
+glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 512, 0, GL_RGBA, GL_UNSIGNED_BYTE, buf);
+BufferedImage img = new BufferedImage(512, 384, BufferedImage.TYPE_INT_ARGB);
+Graphics2D g = img.createGraphics();
+g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+g.setFont(new Font("Monospaced", Font.BOLD, 22)); g.setColor(Color.WHITE);
+java.awt.FontMetrics fm = g.getFontMetrics();
+for (int i = 0; i < CHARS.length(); i++) {
+if (i < CHAR_W.length) CHAR_W[i] = Math.max(8, fm.charWidth(CHARS.charAt(i)) + 2);
+g.drawString(String.valueOf(CHARS.charAt(i)), (i % 16) * 32 + 2, (i / 16) * 32 + 24);
+}
+g.dispose();
+int[] fpx = new int[512 * 384]; img.getRGB(0, 0, 512, 384, fpx, 0, 512);
+for (int i = 0; i < fpx.length; i++) { int c = fpx[i]; fpx[i] = (((c>>24)&255)<<24)|((c&255)<<16)|(((c>>8)&255)<<8)|((c>>16)&255); }
+ByteBuffer fbuf = BufferUtils.createByteBuffer(fpx.length * 4); fbuf.asIntBuffer().put(fpx);
+fontTex = glGenTextures(); glBindTexture(GL_TEXTURE_2D, fontTex);
+glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 512, 384, 0, GL_RGBA, GL_UNSIGNED_BYTE, fbuf);
+}
+static long ck(int cx, int cz) { return (((long)cx)<<32)|(cz&0xFFFFFFFFL); }
+static long bk(int x, int y, int z) { return (((long)x&0xFFFFFL)<<40)|(((long)(y-WMIN)&0xFFL)<<32)|((long)z&0xFFFFFFFFL); }
+static int bIdx(int lx, int y, int lz) { return ((y - WMIN) * CW + lz) * CW + lx; }
+static String biome(int x, int z) {
+if (menuOpen) return "Cherry";
+double s = (SEED % 10000) * 0.13;
+double t = Math.sin(x * 0.015 + s) * Math.cos(z * 0.015 + s * 0.7), h = Math.sin(x * 0.018 - s) * Math.cos(z * 0.018);
+if (Math.abs(Math.sin((x + z) * 0.011 + s)) > 0.85) return "StonyPeaks";
+if (t > 0.35) return "Desert";
+if (t < -0.35) return "Snowy";
+if (h < -0.25) return "Cherry";
+return "Plains";
+}
+static int surfH(int x, int z) {
+double s = (SEED % 10000) * 0.13; String b = biome(x, z);
+double h1 = Math.sin(x * 0.04 + s) * Math.cos(z * 0.04 + s * 0.6) * 8.0 + Math.sin((x + z) * 0.11 + s) * 2.5;
+return Math.max(7, Math.min(CH - 10, (int)(17 + h1 + (b.equals("StonyPeaks") ? 8 : (b.equals("Snowy") ? 4 : 0)))));
+}
+static Integer villageB(int x, int y, int z) {
+int vx = Math.floorDiv(x + 40, 160), vz = Math.floorDiv(z + 40, 160);
+Random rng = new Random((long)SEED + vx * 7919L + vz * 6271L);
+int hCnt = 3 + rng.nextInt(8), vType = rng.nextInt(2);
+boolean portal = rng.nextDouble() <= 0.45;
+int ox = vx * 160 + 18, oz = vz * 160 + 18;
+if (surfH(ox + 20, oz + 20) <= 15) return null;
+int cols = Math.min(4, (int)Math.ceil(Math.sqrt(hCnt * 1.4))), rows = (int)Math.ceil((double)hCnt / cols);
+if (x < ox || x > ox + cols * 12 + 12 || z < oz || z > oz + rows * 12 + 4) return null;
+if (portal) {
+int ppx = ox + cols * 12 + 4, ppz = oz + 4, rlx = x - ppx, rlz = z - ppz;
+if (rlx >= 0 && rlx <= 6 && rlz >= 0 && rlz <= 6) {
+int ph = surfH(ppx + 3, ppz + 3);
+if (y < ph) return (y >= surfH(x, z) - 2) ? 34 : null;
+if (y == ph) return (rlx == 3 && rlz == 3) ? 111 : 34;
+int dy = y - ph;
+if (rlz == 2 && rlx >= 1 && rlx <= 4) {
+if (dy == 1) return 31;
+if ((rlx == 1 || rlx == 4) && dy >= 2 && dy <= 4) return (dy == 4) ? 84 : 31;
+if (dy == 5 && (rlx == 1 || rlx == 2)) return 84;
+}
+if (rlx == 3 && rlz == 5 && dy == 1) {
+long k = bk(x, y, z);
+if (!chests.containsKey(k)) {
+Slot[] l = new Slot[27]; l[0]=new Slot(31,8); l[1]=new Slot(32,1); l[2]=new Slot(69,3); l[3]=new Slot(16,5); l[4]=new Slot(79,2);
+chests.put(k, l);
+}
+return 26;
+}
+return 0;
+}
+}
+int placed = 0;
+for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
+if (placed >= hCnt) break; placed++;
+int kind = 1 + rng.nextInt(5), hx = ox + c * 12, hz = oz + r * 12, lx = x - hx, lz = z - hz;
+if (lx >= 1 && lx <= 7 && lz >= 1 && lz <= 7) {
+int h = surfH(hx + 4, hz + 4), wId = vType == 1 ? 94 : 6, lId = vType == 1 ? 93 : 4;
+if (y < h) return (y >= surfH(x, z) - 4) ? 7 : null;
+if (y == h) return (kind == 5 && lx == 4 && lz == 4) ? 110 : ((kind == 5 && lx >= 2 && lx <= 6 && lz >= 2 && lz <= 6) ? 112 : wId);
+int dy = y - h;
+if (kind == 5) return (dy == 1) ? ((lx==1||lx==7||lz==1||lz==7) ? ((lx==4&&lz==7)?0:108) : ((lx==4&&lz==4)?0:113)) : 0;
+if (kind == 2 && dy >= 1 && dy <= 3) {
+if (lx <= 3 && lz <= 4) return (dy==1&&lx==2&&lz==2)?111:((dy==1&&lx==3&&lz==2)?23:((dy==3&&(lx==1||lz==1))?7:0));
+if (lx == 5 && lz == 7 && dy <= 2) return 0;
+if (dy == 1 && lx == 6 && lz == 2) {
+long k = bk(x, y, z);
+if (!chests.containsKey(k)) { Slot[] l = new Slot[27]; l[0]=new Slot(19,1); l[1]=new Slot(15,4); l[2]=new Slot(24,6); chests.put(k, l); }
+return 26;
+}
+return (lx == 4 || lx == 7 || lz == 1 || lz == 7) ? wId : 0;
+}
+if (dy >= 1 && dy <= 3) {
+if (lx == 4 && lz == 7 && dy <= 2) return 0;
+if (kind == 1 && lx == 2 && lz == 3 && dy == 1) return 27;
+if (kind == 3 && (lx == 2 || lx == 6) && lz >= 2 && lz <= 5) return 58;
+if ((lx == 1 || lx == 7) && (lz == 1 || lz == 7)) return lId;
+if (dy == 2 && ((lx == 4 && lz == 1) || ((lx == 1 || lx == 7) && lz == 4))) return 40;
+return (lx == 1 || lx == 7 || lz == 1 || lz == 7) ? wId : 0;
+} else if (dy == 4) return lId;
+else if (dy == 5 && lx >= 2 && lx <= 6 && lz >= 2 && lz <= 6) return wId;
+return 0;
+}
+}
+return null;
+}
+static byte genAt(int x, int y, int z) {
+Byte m = mods.get(dim).get(bk(x, y, z)); if (m != null) return m;
+if (y <= WMIN) return 13; if (y > CH) return 0;
+double s = (SEED % 10000) * 0.13;
+if (dim.equals("End")) return (Math.sqrt(x * x + z * z) < 26 && y >= 10 && y <= 14) ? (byte)39 : 0;
+if (dim.equals("Nether")) return (y >= CH - 2) ? (byte)34 : ((Math.sin(x * 0.08 + s) * Math.cos(y * 0.1 + s) * Math.sin(z * 0.08) > -0.15 && y < 12) ? (byte)34 : (byte)0);
+if (!isMultiplayer) { Integer vb = villageB(x, y, z); if (vb != null) return (byte)(int)vb; }
+String b = biome(x, z); int h = surfH(x, z);
+if (y > WMIN + 2 && y <= h - 5) {
+double c1 = Math.sin(x * 0.065 + s) * Math.cos(z * 0.065 - s) + Math.sin(y * 0.09 + s) * 0.55;
+double c2 = Math.cos((x + z) * 0.05 - s) * Math.sin((y - x) * 0.07 + s);
+if (Math.abs(c1) < 0.22 && Math.abs(c2) < 0.28) return 0;
+}
+int sd = (b.equals("StonyPeaks") && h > 25) ? 0 : 3;
+if (y <= h - sd) {
+if (y > 8) return 3;
+double o1 = Math.sin(x * 0.28 + s) * Math.cos(y * 0.32 + s) * Math.sin(z * 0.28 - s);
+double o2 = Math.cos(x * 0.22 - s) * Math.sin(y * 0.25) * Math.cos(z * 0.22 + s);
+if (y <= -18 && o1 > 0.68) return 12; if (y <= -10 && o2 < -0.66) return 49; if (y <= -6 && o1 < -0.65) return 47;
+if (y <= 2 && o2 > 0.62) return 11; if (y <= 6 && o1 > 0.60 && o2 > 0.2) return 85; if (y <= 10 && o1 > 0.56) return 10;
+return (byte)(y <= -12 ? 91 : 3);
+}
+if (y < h) return (byte)(b.equals("Desert") || h <= 14 ? 9 : 2);
+if (y == h) return (byte)(b.equals("Desert") || h <= 14 ? 9 : (b.equals("Snowy") ? 67 : 1));
+return (y <= 13 && h < 13) ? (byte)110 : (byte)0;
+}
+    static void updateChunks() {
+        int pcx = Math.floorDiv((int)Math.floor(px), CW), pcz = Math.floorDiv((int)Math.floor(pz), CW), built = 0;
+        for (int dx = -rDist; dx <= rDist; dx++) for (int dz = -rDist; dz <= rDist; dz++) {
+            long k = ck(pcx + dx, pcz + dz); Chunk c = chunks.get(k);
+            if (c == null && built < 2) {
+                c = new Chunk(pcx + dx, pcz + dz);
+                for (int lx = 0; lx < CW; lx++) for (int lz = 0; lz < CW; lz++) {
+                    int wx = c.cx * CW + lx, wz = c.cz * CW + lz;
+                    for (int y = WMIN; y <= CH; y++) c.b[bIdx(lx, y, lz)] = genAt(wx, y, wz);
+                    if (dim.equals("Overworld")) {
+                        int h = surfH(wx, wz); String b = biome(wx, wz);
+                        if (h > 14 && (b.equals("Plains") || b.equals("Cherry")) && lx >= 2 && lx <= 13 && lz >= 2 && lz <= 13 && Math.abs((wx * 73 + wz * 137 + SEED) % 31) == 0) {
+                            byte log = (byte)(b.equals("Cherry") ? 93 : 4), leaf = (byte)(b.equals("Cherry") ? 95 : 5);
+                            for (int ty = 1; ty <= 4; ty++) c.b[bIdx(lx, h + ty, lz)] = log;
+                            for (int ddx = -2; ddx <= 2; ddx++) for (int ddz = -2; ddz <= 2; ddz++) for (int ddy = 3; ddy <= 5; ddy++)
+                                if (Math.abs(ddx) + Math.abs(ddz) + (ddy - 3) <= 3 && c.b[bIdx(lx+ddx, h+ddy, lz+ddz)] == 0) c.b[bIdx(lx+ddx, h+ddy, lz+ddz)] = leaf;
+                        }
+                    }
+                }
+                c.vao = glGenVertexArrays(); c.vbo = glGenBuffers(); chunks.put(k, c); built++;
+            }
+            if (c != null && c.dirty && built < 3) { meshChunk(c); built++; }
+        }
+    }
+
+    static byte getB(int x, int y, int z) {
+        if (y < WMIN || y > CH) return 0;
+        Chunk c = chunks.get(ck(Math.floorDiv(x, CW), Math.floorDiv(z, CW)));
+        return c == null ? genAt(x, y, z) : c.b[bIdx(Math.floorMod(x, CW), y, Math.floorMod(z, CW))];
+    }
+
+    static void setB(int x, int y, int z, byte id) { setBLocal(x, y, z, id); if (isMultiplayer && netOut != null) netOut.println("BLK " + x + " " + y + " " + z + " " + id); }
+    static void setBLocal(int x, int y, int z, byte id) {
+        if (y <= WMIN || y > CH) return;
+        mods.get(dim).put(bk(x, y, z), id);
+        int cx = Math.floorDiv(x, CW), cz = Math.floorDiv(z, CW);
+        Chunk c = chunks.get(ck(cx, cz));
+        if (c != null) { c.b[bIdx(Math.floorMod(x, CW), y, Math.floorMod(z, CW))] = id; c.dirty = true; }
+        for (int[] o : new int[][]{{-1,0},{1,0},{0,-1},{0,1}}) { Chunk n = chunks.get(ck(cx+o[0], cz+o[1])); if (n != null) n.dirty = true; }
+    }
+
+    static void meshChunk(Chunk c) {
+        List<Float> v = new ArrayList<Float>(55000); int ox = c.cx * CW, oz = c.cz * CW;
+        for (int lx = 0; lx < CW; lx++) for (int y = WMIN; y <= CH; y++) for (int lz = 0; lz < CW; lz++) {
+            int id = c.b[bIdx(lx, y, lz)] & 255; if (id == 0 || ITEMS[id] == null) continue;
+            Item d = ITEMS[id]; int wx = ox + lx, wz = oz + lz;
+            if (open(wx,y+1,wz,id)) face(v,wx,y,wz,0,d.tT,1.0f); if (open(wx,y-1,wz,id)) face(v,wx,y,wz,1,d.tB,0.55f);
+            if (open(wx+1,y,wz,id)) face(v,wx,y,wz,2,d.tS,0.82f); if (open(wx-1,y,wz,id)) face(v,wx,y,wz,3,d.tS,0.82f);
+            if (open(wx,y,wz+1,id)) face(v,wx,y,wz,4,d.tS,0.72f); if (open(wx,y,wz-1,id)) face(v,wx,y,wz,5,d.tS,0.72f);
+        }
+        FloatBuffer fb = BufferUtils.createFloatBuffer(v.size()); for (int i=0;i<v.size();i++) fb.put(v.get(i)); fb.flip();
+        c.count = v.size() / 6; glBindVertexArray(c.vao); glBindBuffer(GL_ARRAY_BUFFER, c.vbo);
+        glBufferData(GL_ARRAY_BUFFER, fb, GL_STATIC_DRAW);
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 24, 0); glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, false, 24, 12); glEnableVertexAttribArray(1);
+        glVertexAttribPointer(2, 1, GL_FLOAT, false, 24, 20); glEnableVertexAttribArray(2);
+        c.dirty = false;
+    }
+
+    static boolean open(int x, int y, int z, int s) {
+        if (y > CH) return true; if (y < WMIN) return false;
+        int n = getB(x, y, z) & 255; return n == 0 || ((n == 20 || n == 25 || n == 110 || n == 111 || n == 113) && n != s);
+    }
+
+    static void face(List<Float> v, float x, float y, float z, int f, int t, float sh) {
+        float u0 = (t%16)/16f, v0 = (t/16)/16f, u1 = u0 + 1f/16f, v1 = v0 + 1f/16f, x1 = x+1, y1 = y+1, z1 = z+1;
+        if (f==0) { vp(v,x,y1,z1,u0,v1,sh); vp(v,x1,y1,z1,u1,v1,sh); vp(v,x1,y1,z,u1,v0,sh); vp(v,x,y1,z1,u0,v1,sh); vp(v,x1,y1,z,u1,v0,sh); vp(v,x,y1,z,u0,v0,sh); }
+        else if (f==1) { vp(v,x,y,z,u0,v0,sh); vp(v,x1,y,z,u1,v0,sh); vp(v,x1,y,z1,u1,v1,sh); vp(v,x,y,z,u0,v0,sh); vp(v,x1,y,z1,u1,v1,sh); vp(v,x,y,z1,u0,v1,sh); }
+        else if (f==2) { vp(v,x1,y,z1,u0,v1,sh); vp(v,x1,y,z,u1,v1,sh); vp(v,x1,y1,z,u1,v0,sh); vp(v,x1,y,z1,u0,v1,sh); vp(v,x1,y1,z,u1,v0,sh); vp(v,x1,y1,z1,u0,v0,sh); }
+        else if (f==3) { vp(v,x,y,z,u0,v1,sh); vp(v,x,y,z1,u1,v1,sh); vp(v,x,y1,z1,u1,v0,sh); vp(v,x,y,z,u0,v1,sh); vp(v,x,y1,z1,u1,v0,sh); vp(v,x,y1,z,u0,v0,sh); }
+        else if (f==4) { vp(v,x,y,z1,u0,v1,sh); vp(v,x1,y,z1,u1,v1,sh); vp(v,x1,y1,z1,u1,v0,sh); vp(v,x,y,z1,u0,v1,sh); vp(v,x1,y1,z1,u1,v0,sh); vp(v,x,y1,z1,u0,v0,sh); }
+        else { vp(v,x1,y,z,u0,v1,sh); vp(v,x,y,z,u1,v1,sh); vp(v,x,y1,z,u1,v0,sh); vp(v,x1,y,z,u0,v1,sh); vp(v,x,y1,z,u1,v0,sh); vp(v,x1,y1,z,u0,v0,sh); }
+    }
+    static void vp(List<Float> v, float x, float y, float z, float u, float vt, float sh) { v.add(x); v.add(y); v.add(z); v.add(u); v.add(vt); v.add(sh); }
+
+    static boolean canMove(float x, float y, float z) {
+        for (int ix=-1;ix<=1;ix+=2) for (int iz=-1;iz<=1;iz+=2) for (int iy=0;iy<3;iy++) {
+            float dy = iy==0?0.05f:(iy==1?0.9f:1.65f);
+            int b = getB((int)Math.floor(x+ix*0.28f), (int)Math.floor(y+dy), (int)Math.floor(z+iz*0.28f)) & 255;
+            if (b != 0 && ITEMS[b] != null && ITEMS[b].solid) return false;
+        }
+        return true;
+    }
+
+    static int[] raycast(float maxD, boolean liq) {
+        float ox = px, oy = py + 1.62f, oz = pz;
+        float dx = (float)(Math.sin(yaw)*Math.cos(pitch)), dy = (float)Math.sin(pitch), dz = (float)(-Math.cos(yaw)*Math.cos(pitch));
+        int mx = (int)Math.floor(ox), my = (int)Math.floor(oy), mz = (int)Math.floor(oz);
+        float ddx = dx==0?1e30f:Math.abs(1f/dx), ddy = dy==0?1e30f:Math.abs(1f/dy), ddz = dz==0?1e30f:Math.abs(1f/dz);
+        int sx = dx<0?-1:1, sy = dy<0?-1:1, sz = dz<0?-1:1;
+        float sdx = dx<0?(ox-mx)*ddx:(mx+1f-ox)*ddx, sdy = dy<0?(oy-my)*ddy:(my+1f-oy)*ddy, sdz = dz<0?(oz-mz)*ddz:(mz+1f-oz)*ddz;
+        int nx=0, ny=0, nz=0; float d=0;
+        while (d < maxD) {
+            if (sdx < sdy) { if (sdx < sdz) { d=sdx; sdx+=ddx; mx+=sx; nx=-sx; ny=0; nz=0; } else { d=sdz; sdz+=ddz; mz+=sz; nx=0; ny=0; nz=-sz; } }
+            else { if (sdy < sdz) { d=sdy; sdy+=ddy; my+=sy; nx=0; ny=-sy; nz=0; } else { d=sdz; sdz+=ddz; mz+=sz; nx=0; ny=0; nz=-sz; } }
+            if (d > maxD) break;
+            int b = getB(mx, my, mz) & 255;
+            if (b != 0 && ITEMS[b] != null && (liq || !ITEMS[b].liq)) return new int[]{mx, my, mz, nx, ny, nz, b};
+        }
+        return null;
+    }
+
+    static void explodeAt(int cx, int cy, int cz, int rad) {
+        for (int dx=-rad;dx<=rad;dx++) for (int dy=-rad;dy<=rad;dy++) for (int dz=-rad;dz<=rad;dz++)
+            if (dx*dx+dy*dy+dz*dz<=rad*rad && (getB(cx+dx,cy+dy,cz+dz)&255)!=13) setB(cx+dx,cy+dy,cz+dz,(byte)0);
+    }
+
+    static boolean addItem(int id, int cnt, int dur) {
+        if (id<=0 || ITEMS[id]==null) return false;
+        if (ITEMS[id].dur==0) for (int i=0;i<36;i++) if (inv[i]!=null && inv[i].id==id && inv[i].cnt<64) { int a=Math.min(64-inv[i].cnt,cnt); inv[i].cnt+=a; cnt-=a; if (cnt<=0) return true; }
+        for (int i=0;i<36;i++) if (inv[i]==null) { inv[i]=new Slot(id,cnt,dur>0?dur:ITEMS[id].dur); return true; }
+        return false;
+    }
+
+    static void hurtPlayer(float dmg) {
+        if (gameMode.equals("Creative") || dmg<=0 || invulnT>0) return;
+        hp = Math.max(0f, hp - dmg); hurtT = 0.35f; invulnT = 0.55f;
+        if (hp <= 0f) { hp=20f; hunger=20f; air=10f; fireT=0f; px=spX; py=spY; pz=spZ; highY=py; }
+    }
+
+    static void updatePlayerAndWorld(long win, float dt) {
+        if (invulnT>0) invulnT -= dt; if (hurtT>0) hurtT -= dt; if (swing>0) swing = Math.max(0, swing - dt*4f);
+        int bx=(int)Math.floor(px), byF=(int)Math.floor(py+0.15f), byH=(int)Math.floor(py+1.55f), bz=(int)Math.floor(pz);
+        int fb=getB(bx,byF,bz)&255, hb=getB(bx,byH,bz)&255;
+        boolean inW=(fb==110||hb==110), inL=(fb==111||hb==111); underWater=(hb==110);
+
+        if (inW) { highY=py; fireT=0f; } else if (inL) { highY=py; fireT=4f; hurtPlayer(4f); }
+        if (underWater && gameMode.equals("Survival")) { air=Math.max(0f, air-dt*1.2f); if (air<=0f) hurtPlayer(1f); } else air=Math.min(10f, air+dt*3f);
+        if (fireT>0) { fireT-=dt; if ((int)(fireT*2)!=(int)((fireT+dt)*2)) hurtPlayer(1f); }
+        if (gameMode.equals("Survival") && hunger>=18f && hp<20f) { hp=Math.min(20f, hp+dt*0.5f); hunger=Math.max(0f, hunger-dt*0.2f); }
+
+        if (!uiOpen && !chatOpen && !menuOpen && !pauseOpen) {
+            float fx=(float)Math.sin(yaw), fz=-(float)Math.cos(yaw), rx=(float)Math.cos(yaw), rz=(float)Math.sin(yaw), mx=0, mz=0;
+            if (glfwGetKey(win, GLFW_KEY_W)==GLFW_PRESS) { mx+=fx; mz+=fz; }
+            if (glfwGetKey(win, GLFW_KEY_S)==GLFW_PRESS) { mx-=fx; mz-=fz; }
+            if (glfwGetKey(win, GLFW_KEY_D)==GLFW_PRESS) { mx+=rx; mz+=rz; }
+            if (glfwGetKey(win, GLFW_KEY_A)==GLFW_PRESS) { mx-=rx; mz-=rz; }
+            float len=(float)Math.sqrt(mx*mx+mz*mz);
+            if (len>0) {
+                float spd = isFlying?11f:(isSprinting?7.6f:5.0f); if (inL) spd*=0.45f; else if (inW) spd*=0.65f;
+                mx=(mx/len)*spd*dt; mz=(mz/len)*spd*dt;
+if (canMove(px+mx,py,pz)) px+=mx; if (canMove(px,py,pz+mz)) pz+=mz;
+walkBob += dt*(isSprinting?15f:11f);
+} else { isSprinting=false; walkBob=0f; }
+        if (isFlying && gameMode.equals("Creative")) {
+            vy = 0f; highY = py; if (glfwGetKey(win, GLFW_KEY_SPACE) == GLFW_PRESS) py += 7.5f * dt;
+            if (glfwGetKey(win, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) { if (canMove(px, py - 7.5f * dt, pz)) py -= 7.5f * dt; else isFlying = false; }
+} else if (inW||inL) { if (glfwGetKey(win, GLFW_KEY_SPACE)==GLFW_PRESS) vy=inL?3.2f:4.8f; }
+else if (onGround && glfwGetKey(win, GLFW_KEY_SPACE)==GLFW_PRESS) { vy=8.4f; onGround=false; }
+}
+if (!isFlying) {
+vy = (inW || inL) ? Math.max(-3f, vy - 9f * dt) : vy - 24f * dt;
+if (canMove(px, py + vy * dt, pz)) { py += vy * dt; onGround = false; }
+else { if (vy<0) { onGround=true; float fall=highY-py; if (fall>3.5f && gameMode.equals("Survival") && !inW) hurtPlayer((float)Math.floor(fall-3f)); } highY=py; vy=0f; }
+}
+if (lmb && !uiOpen && !chatOpen && !menuOpen && !pauseOpen) {
+int[] h = raycast(5.5f, false);
+if (h!=null && ITEMS[h[6]]!=null && ITEMS[h[6]].hard<900f) {
+swing = 1.0f;
+if (mineX!=h[0]||mineY!=h[1]||mineZ!=h[2]) { mineX=h[0]; mineY=h[1]; mineZ=h[2]; mineProg=0f; }
+Item bInf=ITEMS[h[6]]; Slot held=inv[selSlot]; Item hInf=held!=null?ITEMS[held.id]:null;
+boolean okTool=(hInf!=null && hInf.tType!=null && hInf.tType.equals(bInf.tool));
+mineProg += (dt*(gameMode.equals("Creative")?999f:(okTool?hInf.spd:1.0f)))/bInf.hard;
+if (mineProg>=1f) {
+mineProg=0f; setB(h[0],h[1],h[2],(byte)0);
+if (held!=null && held.dur>0 && gameMode.equals("Survival")) { held.dur--; if (held.dur<=0) inv[selSlot]=null; }
+if (gameMode.equals("Survival") && (okTool?hInf.tier:0)>=bInf.tier && bInf.drop>0) drops.add(new Drop(bInf.drop,1,0,h[0]+0.5f,h[1]+0.5f,h[2]+0.5f));
+}
+} else mineProg=0f;
+} else mineProg=0f;
+Smelt rec = fIn!=null ? SMELT.get(fIn.id) : null;
+if (rec!=null && (fOut==null || (fOut.id==rec.out && fOut.cnt<64))) {
+fMaxProg=rec.time;
+if (fBurn<=0 && fFuel!=null && ITEMS[fFuel.id]!=null && ITEMS[fFuel.id].fuel>0) {
+fBurn=ITEMS[fFuel.id].fuel; fMaxBurn=fBurn;
+if (fFuel.id==138) fFuel=new Slot(136,1); else { fFuel.cnt--; if (fFuel.cnt<=0) fFuel=null; }
+}
+}
+if (fBurn>0) { fBurn-=dt; if (rec!=null) { fProg+=dt; if (fProg>=rec.time) { fProg=0; fIn.cnt--; if (fIn.cnt<=0) fIn=null; if (fOut==null) fOut=new Slot(rec.out,1); else fOut.cnt++; } } }
+else fProg=0;
+        for (int i=drops.size()-1;i>=0;i--) {
+            Drop d=drops.get(i); d.age+=dt; d.vy-=18f*dt;
+            if ((getB((int)Math.floor(d.x),(int)Math.floor(d.y+d.vy*dt-0.15f),(int)Math.floor(d.z))&255)==0) d.y+=d.vy*dt; else d.vy=0;
+            float dx=px-d.x, dy=(py+0.7f)-d.y, dz=pz-d.z, dist=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
+            if (dist<2.2f && d.age>0.3f) { d.x+=(dx/dist)*8f*dt; d.y+=(dy/dist)*8f*dt; d.z+=(dz/dist)*8f*dt; if (dist<0.8f && addItem(d.id,d.cnt,d.dur)) drops.remove(i); }
+        }
+        if (isMultiplayer && netOut != null) netOut.println("POS " + playerName + " " + px + " " + py + " " + pz + " " + yaw);
+    }
+
+static void updateMobs(float dt) {
+if (isMultiplayer || difficulty.equals("Peaceful")) { mobs.removeIf(m -> m.hostile); if (isMultiplayer) return; }
+boolean night = (tod > 0.76f || tod < 0.23f);
+if (mobs.size() < 10 && Math.random() < dt * 0.35) {
+float sx = px + (float)(Math.random() * 26 - 13), sz = pz + (float)(Math.random() * 26 - 13);
+int sh = surfH((int)sx, (int)sz);
+if (sh > 13) mobs.add(night ? new Mob("zombie", sx, sh+1.1f, sz, 20, true) : new Mob("pig", sx, sh+1.1f, sz, 10, false));
+}
+for (int i=mobs.size()-1;i>=0;i--) {
+Mob m=mobs.get(i); if (m.hurt>0) m.hurt-=dt; if (m.atk>0) m.atk-=dt;
+float dx = px - m.x, dz = pz - m.z, d = (float)Math.sqrt(dx * dx + dz * dz);
+if (d>42f) { mobs.remove(i); continue; }
+if (m.hostile && d<18f) {
+m.anim += dt * 10f;
+if (d>1.5f) {
+                    float nx = m.x + (dx / d) * 2.8f * dt, nz = m.z + (dz / d) * 2.8f * dt;
+                    if (canMove(nx, m.y, m.z)) m.x = nx; else if (canMove(nx, m.y + 1.1f, m.z)) m.vy = 7.5f;
+                    if (canMove(m.x, m.y, nz)) m.z = nz; else if (canMove(m.x, m.y + 1.1f, nz)) m.vy = 7.5f;
+                } else if (m.atk <= 0) { m.atk = 1.1f; hurtPlayer(3f); }
+            }
+            m.vy -= 24f * dt; if (canMove(m.x, m.y + m.vy * dt, m.z)) m.y += m.vy * dt; else m.vy = 0;
+
+}
+}
+static void startMusic() {
+new Thread(() -> {
+try {
+Synthesizer syn = MidiSystem.getSynthesizer(); syn.open(); MidiChannel ch = syn.getChannels()[0];
+int[] notes = {53, 57, 60, 65, 69, 72, 60, 57}; Random r = new Random();
+while (true) {
+if (musicOn) { int n = notes[r.nextInt(notes.length)]; ch.noteOn(n, 36); Thread.sleep(1800 + r.nextInt(2200)); ch.noteOff(n); }
+Thread.sleep(800 + r.nextInt(2800));
+}
+} catch (Exception ignored) {}
+}, "AmbientMusic").start();
+}
+static void hostServer(int port) {
+new Thread(() -> {
+try (ServerSocket ss = new ServerSocket(port)) {
+List clients = Collections.synchronizedList(new ArrayList());
+while (true) {
+Socket s = ss.accept(); PrintWriter pw = new PrintWriter(s.getOutputStream(), true); clients.add(pw);
+new Thread(() -> {
+try (BufferedReader br = new BufferedReader(new InputStreamReader(s.getInputStream()))) {
+String line; while ((line = br.readLine()) != null) synchronized (clients) { for (Object c : clients) if (c != pw) ((PrintWriter)c).println(line); }
+} catch (Exception ignored) { clients.remove(pw); }
+}).start();
+}
+} catch (Exception ignored) {}
+}, "LocalServer").start();
+}
+static void connectServer(String ip, int port) {
+new Thread(() -> {
+try {
+netSocket = new Socket(ip, port); netOut = new PrintWriter(netSocket.getOutputStream(), true);
+isMultiplayer = true; chatLog.add("Подключено к серверу " + ip + ":" + port);
+BufferedReader br = new BufferedReader(new InputStreamReader(netSocket.getInputStream()));
+String line;
+while ((line = br.readLine()) != null) {
+String[] p = line.split(" ", 5);
+if (p[0].equals("CHAT")) { chatLog.add(line.substring(5)); while (chatLog.size() > 7) chatLog.remove(0); }
+else if (p[0].equals("POS") && p.length >= 5) netPlayers.put(p[1], new float[]{Float.parseFloat(p[2]), Float.parseFloat(p[3]), Float.parseFloat(p[4])});
+else if (p[0].equals("BLK") && p.length >= 5) setBLocal(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]), Byte.parseByte(p[4]));
+}
+} catch (Exception e) { chatLog.add("Ошибка сети: " + e.getMessage()); isMultiplayer = false; }
+}, "NetClient").start();
+}
+static int wShader, uiShader, lineShader, uiVao, uiVbo, lineVao, lineVbo, selSlot = 0, mineX = 0, mineY = 0, mineZ = 0;
+static float px = 12.5f, py = 26f, pz = 12.5f, spX = 12.5f, spY = 26f, spZ = 12.5f, highY = 26f, yaw = 0.6f, pitch = -0.2f, vy = 0f;
+static float hp = 20f, hunger = 20f, air = 10f, fireT = 0f, hurtT = 0f, invulnT = 0f, walkBob = 0f, mineProg = 0f, smoothSlot = 0f, swing = 0f;
+static boolean onGround = false, isFlying = false, isSprinting = false, thirdPerson = false, underWater = false, f3Open = false, hitboxes = false;
+static boolean menuOpen = true, pauseOpen = false, uiOpen = false, chatOpen = false, lmb = false, firstMouse = true;
+static String menuPage = "title", uiType = "inv", chatInput = "";
+static double lastSpace = 0, lastW = 0, lastMx = 0, lastMy = 0;
+static final List chatLog = new ArrayList();
+public static void main(String[] args) {
+initAll(); startMusic();
+chatLog.add("Minecraft 1.21.11 Java Edition! [T] Чат | [E] Инвентарь | [F2] Скрин | [F3] Отладка");
+if (!glfwInit()) throw new IllegalStateException("GLFW failed");
+glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3); glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+long mon = glfwGetPrimaryMonitor(); GLFWVidMode vm = glfwGetVideoMode(mon);
+if (vm != null) { width = vm.width(); height = vm.height(); }
+long win = glfwCreateWindow(width, height, "Minecraft 1.21.11 Java Edition", mon, NULL);
+glfwMakeContextCurrent(win); glfwSwapInterval(0); GL.createCapabilities();
+buildAtlas();
+        wShader = makeShader(
+            "#version 330 core\nlayout(location=0) in vec3 p; layout(location=1) in vec2 uv; layout(location=2) in float sh; out vec2 vUV; out float vSh; out float vDist; uniform mat4 uMVP; uniform vec3 uCam; void main(){ gl_Position=uMVP*vec4(p,1.0); vUV=uv; vSh=sh; vDist=length(p-uCam); }",
+            "#version 330 core\nin vec2 vUV; in float vSh; in float vDist; out vec4 fC; uniform sampler2D uTex; uniform float uL; uniform vec3 uFog; uniform float uFogMax; void main(){ vec4 t=texture(uTex,vUV); if(t.a<0.1) discard; vec3 c=t.rgb*vSh*uL; float f=clamp((vDist-(uFogMax*0.5))/max(1.0, uFogMax*0.5), 0.0, 1.0); fC=vec4(mix(c, uFog, f), t.a); }"
+        );
+        uiShader = makeShader(
+            "#version 330 core\nlayout(location=0) in vec2 p; layout(location=1) in vec2 uv; layout(location=2) in vec4 c; out vec2 vUV; out vec4 vC; uniform mat4 uO; void main(){ gl_Position=uO*vec4(p,0.0,1.0); vUV=uv; vC=c; }",
+            "#version 330 core\nin vec2 vUV; in vec4 vC; out vec4 fC; uniform sampler2D uTex; uniform float uUseTex; void main(){ vec4 t=texture(uTex,vUV); fC=mix(vC, t*vC, uUseTex); }"
+        );
+lineShader = makeShader("#version 330 core\nlayout(location=0) in vec3 p; uniform mat4 uMVP; void main(){ gl_Position=uMVPvec4(p,1.0); }", "#version 330 core\nout vec4 fC; uniform vec3 uCol; void main(){ fC=vec4(uCol,1.0); }");
+uiVao = glGenVertexArrays(); uiVbo = glGenBuffers(); lineVao = glGenVertexArrays(); lineVbo = glGenBuffers();
+setupInput(win);
+glEnable(GL_DEPTH_TEST); glEnable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+double lastT = glfwGetTime(), fpsT = 0; int frames = 0;
+while (!glfwWindowShouldClose(win)) {
+double now = glfwGetTime(); float dt = Math.min(0.05f, (float)(now - lastT)); lastT = now;
+frames++; fpsT += dt; if (fpsT >= 0.5) { fps = (int)(frames / fpsT); frames = 0; fpsT = 0; }
+cloudOff = (cloudOff + dt * 1.2f) % 64f;
+if (menuOpen) { yaw += dt * 0.16f; px = 12.5f; py = surfH(12,12) + 11f; pz = 12.5f; pitch = -0.28f; updateChunks(); }
+else if (!pauseOpen) { tod = (tod + dt / 360f) % 1f; updateChunks(); updatePlayerAndWorld(win, dt); updateMobs(dt); }
+smoothSlot += (selSlot - smoothSlot) * Math.min(1f, dt * 18f);
+float sunH = (float)Math.sin((tod - 0.25f) * 6.283);
+float light = menuOpen ? 1.0f : (sunH < -0.2f ? 0.24f : (sunH > 0.2f ? 1.0f : 0.24f + (sunH + 0.2f) * 1.9f));
+float sr = 0.08f + 0.45f * light, sg = 0.10f + 0.68f * light, sb = 0.18f + 0.78f * light;
+glClearColor(sr, sg, sb, 1.0f);
+glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+render3D(light, sr, sg, sb);
+render2D();
+glfwSwapBuffers(win); glfwPollEvents();
+}
+glfwTerminate();
+}
+static void startWorld(long win) {
+menuOpen = false; SEED = new Random().nextInt(999999);
+for (Chunk c : chunks.values()) { glDeleteBuffers(c.vbo); glDeleteVertexArrays(c.vao); }
+chunks.clear(); mobs.clear(); Arrays.fill(inv, null);
+px = 12.5f; pz = 12.5f; py = surfH(12,12)+2f; spX = px; spY = py; spZ = pz; highY = py; hp = 20f; hunger = 20f; air = 10f; fireT = 0f; vy = 0f;
+if (gameMode.equals("Creative")) { inv[0]=new Slot(1,64); inv[1]=new Slot(23,64); inv[2]=new Slot(14,64); inv[3]=new Slot(11,64); inv[4]=new Slot(59,64); inv[5]=new Slot(137,1); inv[6]=new Slot(138,1); }
+lock(win);
+}
+static void setupInput(long win) {
+glfwSetFramebufferSizeCallback(win, (w, nw, nh) -> { width = Math.max(1, nw); height = Math.max(1, nh); glViewport(0,0,width,height); });
+glfwSetCursorPosCallback(win, (w, x, y) -> {
+lastMx = x; lastMy = y;
+if (menuOpen || pauseOpen || uiOpen || chatOpen) { firstMouse = true; return; }
+if (firstMouse) { firstMouse = false; return; }
+yaw += (float)(x - width / 2.0) * 0.0022f * sens;
+pitch = Math.max(-1.52f, Math.min(1.52f, pitch + (float)(height / 2.0 - y) * 0.0022f * sens)); 
+glfwSetCursorPos(win, width/2.0, height/2.0);
+});
+glfwSetScrollCallback(win, (w, xo, yo) -> { if (!menuOpen && !pauseOpen && !uiOpen && !chatOpen) selSlot = (selSlot + (yo>0?-1:1) + 9) % 9; });
+glfwSetCharCallback(win, (w, cp) -> { if (chatOpen) chatInput += (char)cp; });
+glfwSetKeyCallback(win, (w, k, sc, act, mod) -> {
+if (act != GLFW_PRESS && act != GLFW_REPEAT) return;
+if (chatOpen) {
+if (k == GLFW_KEY_ENTER) {
+if (chatInput.startsWith("/")) runCmd(chatInput);
+else if (!chatInput.isEmpty()) { String msg = "<" + playerName + "> " + chatInput; chatLog.add(msg); if (isMultiplayer && netOut != null) netOut.println("CHAT " + msg); while (chatLog.size() > 7) chatLog.remove(0); }
+chatInput = ""; chatOpen = false; lock(win);
+} else if (k == GLFW_KEY_ESCAPE) { chatInput = ""; chatOpen = false; lock(win); }
+else if (k == GLFW_KEY_BACKSPACE && !chatInput.isEmpty()) chatInput = chatInput.substring(0, chatInput.length()-1);
+return;
+}
+if (act != GLFW_PRESS || menuOpen) return;
+if (k == GLFW_KEY_F2) {
+try {
+ByteBuffer b = BufferUtils.createByteBuffer(width * height * 4); glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, b);
+BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+for (int x=0;x<width;x++) for (int y=0;y<height;y++) { int i=(x+width*y)*4; img.setRGB(x,height-y-1,((b.get(i)&255)<<16)|((b.get(i+1)&255)<<8)|(b.get(i+2)&255)); }
+String fn = "screenshots/mc_" + System.currentTimeMillis() + ".png"; ImageIO.write(img, "PNG", new File(fn)); chatLog.add("Скрин: " + fn);
+} catch (Exception ignored) {}
+return;
+}
+if (k == GLFW_KEY_F3) { f3Open = !f3Open; return; }
+if (k == GLFW_KEY_F4) { hitboxes = !hitboxes; return; }
+if (k == GLFW_KEY_V) { thirdPerson = !thirdPerson; return; }
+if (k == GLFW_KEY_M || k == GLFW_KEY_ESCAPE) { if (uiOpen) { uiOpen = false; activeChest = null; } else pauseOpen = !pauseOpen; lock(win); return; }
+if (pauseOpen) return;
+if (k == GLFW_KEY_E) { uiOpen = !uiOpen; uiType = gameMode.equals("Creative") ? "creative" : "inv"; activeChest = null; lock(win); }
+else if (k == GLFW_KEY_T || k == GLFW_KEY_SLASH) { chatOpen = true; chatInput = (k==GLFW_KEY_SLASH)?"/":""; lock(win); }
+else if (k >= GLFW_KEY_1 && k <= GLFW_KEY_9) selSlot = k - GLFW_KEY_1;
+else if (k == GLFW_KEY_W) { double n = glfwGetTime(); if (n - lastW < 0.28) isSprinting = true; lastW = n; }
+else if (k == GLFW_KEY_SPACE && gameMode.equals("Creative")) { double n = glfwGetTime(); if (n - lastSpace < 0.28) { isFlying = !isFlying; vy = 0; } lastSpace = n; }
+});
+glfwSetMouseButtonCallback(win, (w, btn, act, mod) -> {
+if (chatOpen || act != GLFW_PRESS) { if (btn == GLFW_MOUSE_BUTTON_LEFT && act == GLFW_RELEASE) lmb = false; return; }
+float cx = width / 2f, cy = height / 2f;
+if (menuOpen) {
+if (menuPage.equals("title")) {
+if (in(lastMx, lastMy, cx-180, 300, 360, 48)) { isMultiplayer = false; startWorld(win); }
+else if (in(lastMx, lastMy, cx-180, 360, 360, 48)) menuPage = "multi";
+else if (in(lastMx, lastMy, cx-180, 420, 360, 48)) menuPage = "opts";
+else if (in(lastMx, lastMy, cx-180, 480, 360, 48)) glfwSetWindowShouldClose(win, true);
+} else if (menuPage.equals("multi")) {
+if (in(lastMx, lastMy, cx-180, 300, 360, 48)) { hostServer(25565); connectServer("127.0.0.1", 25565); startWorld(win); }
+else if (in(lastMx, lastMy, cx-180, 360, 360, 48)) { connectServer(serverIp, serverPort); startWorld(win); }
+else if (in(lastMx, lastMy, cx-180, 420, 360, 48)) menuPage = "title";
+} else if (menuPage.equals("opts")) {
+if (in(lastMx, lastMy, cx-180, 300, 360, 48)) fov = fov >= 105 ? 65 : fov + 10;
+else if (in(lastMx, lastMy, cx-180, 360, 360, 48)) musicOn = !musicOn;
+else if (in(lastMx, lastMy, cx-180, 420, 360, 48)) menuPage = "title";
+}
+return;
+}
+if (pauseOpen) {
+if (in(lastMx, lastMy, cx-180, 260, 360, 48)) { pauseOpen = false; lock(win); }
+else if (in(lastMx, lastMy, cx-180, 320, 360, 48)) { gameMode = gameMode.equals("Survival") ? "Creative" : "Survival"; if (gameMode.equals("Survival")) isFlying = false; }
+else if (in(lastMx, lastMy, cx-180, 380, 360, 48)) { pauseOpen = false; menuOpen = true; menuPage = "title"; thirdPerson = false; lock(win); }
+return;
+}
+if (uiOpen) {
+float ix = cx - 260, iy = cy - 190;
+for (int i = 0; i < 36; i++) { int sIdx = i < 27 ? i + 9 : i - 27; float sx = ix + 16 + (i % 9) * 48, sy = i < 27 ? iy + 180 + (i / 9) * 48 : iy + 332; if (in(lastMx, lastMy, sx, sy, 44, 44)) { Slot t = inv[selSlot]; inv[selSlot] = inv[sIdx]; inv[sIdx] = t; return; } }
+if (uiType.equals("creative")) {
+int col=0, row=0;
+for (int id = 1; id < ITEMS.length; id++) if (ITEMS[id] != null && !ITEMS[id].hidden) { if (in(lastMx, lastMy, ix + 16 + col * 36, iy + 16 + row * 32, 32, 28)) { inv[selSlot] = new Slot(id, ITEMS[id].dur > 0 ? 1 : 64); return; } col++; if (col >= 13) { col = 0; row++; } if (row >= 5) break; }
+}
+return;
+}
+if (btn == GLFW_MOUSE_BUTTON_LEFT) {
+lmb = true; swing = 1.0f;
+for (int i = mobs.size() - 1; i >= 0; i--) { Mob m = mobs.get(i); float dx = m.x - px, dy = m.y - py, dz = m.z - pz; if (Math.sqrt(dx * dx + dy * dy + dz * dz) < 4.2 && m.hurt <= 0) { m.hp -= 5f; m.hurt = 0.35f; if (m.hp <= 0) mobs.remove(i); break; } }
+} else if (btn == GLFW_MOUSE_BUTTON_RIGHT) {
+swing = 0.8f; Slot it = inv[selSlot]; Item inf = it != null ? ITEMS[it.id] : null;
+if (inf != null && inf.solid) { int[] h = raycast(5.5f, false); if (h != null) { int nx = h[0]+h[3], ny = h[1]+h[4], nz = h[2]+h[5]; byte old = getB(nx,ny,nz); setB(nx,ny,nz,(byte)it.id); if (!canMove(px,py,pz)) setBLocal(nx,ny,nz,old); else if (gameMode.equals("Survival")) { it.cnt--; if (it.cnt<=0) inv[selSlot]=null; } } }
+}
+});
+}
+static void lock(long win) { boolean p = !menuOpen && !pauseOpen && !uiOpen && !chatOpen; glfwSetInputMode(win, GLFW_CURSOR, p ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL); firstMouse = true; }
+static boolean in(double mx, double my, float x, float y, float w, float h) { return mx >= x && mx <= x + w && my >= y && my <= y + h; }
+static void runCmd(String raw) {
+String[] p = raw.trim().split("\s+"); String c = p[0].toLowerCase();
+if (c.equals("/gamemode") && p.length>=2) { gameMode = (p[1].equals("1")||p[1].equalsIgnoreCase("creative"))?"Creative":"Survival"; if (gameMode.equals("Survival")) isFlying=false; }
+else if (c.equals("/ip") && p.length>=2) { serverIp = p[1]; chatLog.add("IP сервера: " + serverIp); }
+else if (c.equals("/time") && p.length>=3 && p[1].equalsIgnoreCase("set")) tod = p[2].equalsIgnoreCase("night")?0.8f:0.28f;
+else if (c.equals("/tp") && p.length>=4) { px=Float.parseFloat(p[1]); py=Float.parseFloat(p[2]); pz=Float.parseFloat(p[3]); }
+else if (c.equals("/give") && p.length>=2) addItem(Integer.parseInt(p[1]), p.length>=3?Integer.parseInt(p[2]):64, 0);
+while (chatLog.size() > 7) chatLog.remove(0);
+}
+static void render3D(float light, float sr, float sg, float sb) {
+glEnable(GL_DEPTH_TEST); glEnable(GL_CULL_FACE); glUseProgram(wShader);
+glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, atlasTex);
+glUniform1i(glGetUniformLocation(wShader, "uTex"), 0); glUniform1f(glGetUniformLocation(wShader, "uL"), light);
+Matrix4f proj = new Matrix4f().perspective((float)Math.toRadians(isSprinting ? fov + 10f : fov), (float)width/Math.max(1,height), 0.1f, 300f);
+Vector3f eye = new Vector3f(px, py + 1.62f + (float)Math.abs(Math.sin(walkBob))*0.05f, pz);
+Vector3f dir = new Vector3f((float)(Math.sin(yaw)*Math.cos(pitch)), (float)Math.sin(pitch), (float)(-Math.cos(yaw)*Math.cos(pitch)));
+if (thirdPerson) eye.sub(new Vector3f(dir).mul(4.5f)).add(0, 0.5f, 0);
+glUniform3f(glGetUniformLocation(wShader, "uCam"), eye.x, eye.y, eye.z);
+glUniform3f(glGetUniformLocation(wShader, "uFog"), sr, sg, sb);
+glUniform1f(glGetUniformLocation(wShader, "uFogMax"), rDist * 16f);
+Matrix4f mvp = proj.mul(new Matrix4f().lookAt(eye, new Vector3f(eye).add(dir), new Vector3f(0,1,0)));
+FloatBuffer fb = BufferUtils.createFloatBuffer(16); glUniformMatrix4fv(glGetUniformLocation(wShader, "uMVP"), false, mvp.get(fb));
+for (Chunk c : chunks.values()) if (c.count > 0) { glBindVertexArray(c.vao); glDrawArrays(GL_TRIANGLES, 0, c.count); }
+// Облака на высоте Y=58, 3D-мобы, сетевые игроки и 3D-Стив
+List ev = new ArrayList();
+int cxBase = ((int)px / 16) * 16;
+for (int cx = -48; cx <= 48; cx += 16) for (int cz = -48; cz <= 48; cz += 16) {
+if (((cx + cz) & 16) == 0) box(ev, cxBase + cx + cloudOff, 58f, cxBase + cz, cxBase + cx + 12f + cloudOff, 59.2f, cxBase + cz + 12f, 24, 1.0f);
+}
+for (Mob m : mobs) box(ev, m.x-0.35f, m.y, m.z-0.35f, m.x+0.35f, m.y+1.8f, m.z+0.35f, m.type.equals("pig")?26:6, m.hurt>0?1.5f:0.95f);
+for (float[] np : netPlayers.values()) box(ev, np[0]-0.3f, np[1], np[2]-0.3f, np[0]+0.3f, np[1]+1.8f, np[2]+0.3f, 28, 1.0f);
+if (thirdPerson) box(ev, px-0.3f, py, pz-0.3f, px+0.3f, py+1.8f, pz+0.3f, 28, 1.0f);
+for (Drop d : drops) box(ev, d.x-0.15f, d.y, d.z-0.15f, d.x+0.15f, d.y+0.3f, d.z+0.15f, ITEMS[d.id].tS, 1f);
+if (!ev.isEmpty()) {
+FloatBuffer efb = BufferUtils.createFloatBuffer(ev.size()); for (int i = 0; i < ev.size(); i++) efb.put((Float)ev.get(i)); efb.flip();
+int v1 = glGenVertexArrays(), v2 = glGenBuffers(); glBindVertexArray(v1); glBindBuffer(GL_ARRAY_BUFFER, v2); glBufferData(GL_ARRAY_BUFFER, efb, GL_STREAM_DRAW);
+glVertexAttribPointer(0,3,GL_FLOAT,false,24,0); glEnableVertexAttribArray(0); glVertexAttribPointer(1,2,GL_FLOAT,false,24,12); glEnableVertexAttribArray(1); glVertexAttribPointer(2,1,GL_FLOAT,false,24,20); glEnableVertexAttribArray(2);
+glDrawArrays(GL_TRIANGLES, 0, ev.size()/6); glDeleteBuffers(v2); glDeleteVertexArrays(v1);
+}
+}
+static void box(List v, float x0, float y0, float z0, float x1, float y1, float z1, int t, float sh) {
+float u0=(t%16)/16f, v0=(t/16)/16f, u1=u0+1f/16f, v1=v0+1f/16f;
+vp(v,x0,y1,z1,u0,v1,sh); vp(v,x1,y1,z1,u1,v1,sh); vp(v,x1,y1,z0,u1,v0,sh); vp(v,x0,y1,z1,u0,v1,sh); vp(v,x1,y1,z0,u1,v0,sh); vp(v,x0,y1,z0,u0,v0,sh);
+vp(v,x0,y0,z0,u0,v0,sh * 0.6f); vp(v,x1,y0,z0,u1,v0,sh * 0.6f); vp(v,x1,y0,z1,u1,v1,sh * 0.6f); vp(v,x0,y0,z0,u0,v0,sh * 0.6f); vp(v,x1,y0,z1,u1,v1,sh * 0.6f); vp(v,x0,y0,z1,u0,v1,sh * 0.6f);
+vp(v,x1,y0,z1,u0,v1,sh * 0.85f); vp(v,x1,y0,z0,u1,v1,sh * 0.85f); vp(v,x1,y1,z0,u1,v0,sh * 0.85f); vp(v,x1,y0,z1,u0,v1,sh * 0.85f); vp(v,x1,y1,z0,u1,v0,sh * 0.85f); vp(v,x1,y1,z1,u0,v0,sh * 0.85f);
+vp(v,x0,y0,z0,u0,v1,sh * 0.85f); vp(v,x0,y0,z1,u1,v1,sh * 0.85f); vp(v,x0,y1,z1,u1,v0,sh * 0.85f); vp(v,x0,y0,z0,u0,v1,sh * 0.85f); vp(v,x0,y1,z1,u1,v0,sh * 0.85f); vp(v,x0,y1,z0,u0,v0,sh * 0.85f);
+vp(v,x0,y0,z1,u0,v1,sh * 0.75f); vp(v,x1,y0,z1,u1,v1,sh * 0.75f); vp(v,x1,y1,z1,u1,v0,sh * 0.75f); vp(v,x0,y0,z1,u0,v1,sh * 0.75f); vp(v,x1,y1,z1,u1,v0,sh * 0.75f); vp(v,x0,y1,z1,u0,v0,sh * 0.75f);
+vp(v,x1,y0,z0,u0,v1,sh * 0.75f); vp(v,x0,y0,z0,u1,v1,sh * 0.75f); vp(v,x0,y1,z0,u1,v0,sh * 0.75f); vp(v,x1,y0,z0,u0,v1,sh * 0.75f); vp(v,x0,y1,z0,u1,v0,sh * 0.75f); vp(v,x1,y1,z0,u0,v0,sh * 0.75f);
+}
+static void render2D() {
+glDisable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glUseProgram(uiShader);
+FloatBuffer fb = BufferUtils.createFloatBuffer(16); new Matrix4f().ortho2D(0, width, height, 0).get(fb);
+glUniformMatrix4fv(glGetUniformLocation(uiShader, "uO"), false, fb);
+List s = new ArrayList(), ic = new ArrayList(), t = new ArrayList();
+float cx = width / 2f, cy = height / 2f;
+if (menuOpen) {
+r2(s, cx - 220, 70, 440, 68, 0.1f, 0.1f, 0.1f, 0.78f);
+t2(t, "MINECRAFT", cx - 185, 78, 52, 1f, 1f, 1f);
+r2(s, cx - 130, 142, 260, 26, 0.08f, 0.08f, 0.08f, 0.88f);
+t2(t, "JAVA EDITION 1.21.11", cx - 115, 147, 17, 0.92f, 0.92f, 0.92f);
+if (menuPage.equals("title")) {
+b2(s, t, cx - 180, 300, 360, 48, "Одиночная игра (" + gameMode + ")");
+b2(s, t, cx - 180, 360, 360, 48, "Сетевая игра (Multiplayer)");
+b2(s, t, cx - 180, 420, 360, 48, "Настройки...");
+b2(s, t, cx - 180, 480, 360, 48, "Выйти из игры");
+} else if (menuPage.equals("multi")) {
+b2(s, t, cx - 180, 300, 360, 48, "Создать сервер (Хост :25565)");
+b2(s, t, cx - 180, 360, 360, 48, "Подключиться к " + serverIp);
+b2(s, t, cx - 180, 420, 360, 48, "Назад");
+} else {
+b2(s, t, cx - 180, 300, 360, 48, "Поле зрения (FOV): " + (int)fov);
+b2(s, t, cx - 180, 360, 360, 48, "Музыка C418: " + (musicOn ? "ВКЛ" : "ВЫКЛ"));
+b2(s, t, cx - 180, 420, 360, 48, "Готово");
+}
+} else {
+// Рука Стива от 1-го лица в правом нижнем углу
+if (!thirdPerson && !uiOpen) {
+float armX = width - 220 + (float)Math.sin(walkBob) * 14f - swing * 45f;
+float armY = height - 180 + (float)Math.abs(Math.cos(walkBob)) * 14f + swing * 35f;
+r2(s, armX, armY, 90, 220, 0.78f, 0.56f, 0.42f, 1f);
+r2(s, armX, armY, 90, 24, 0.16f, 0.62f, 0.65f, 1f);
+}
+if (!uiOpen && !chatOpen && !pauseOpen) { r2(s, cx-10, cy-1, 20, 2, 1,1,1,0.9f); r2(s, cx-1, cy-10, 2, 20, 1,1,1,0.9f); }
+if (f3Open) { r2(s, 8, 8, 520, 62, 0,0,0,0.55f); t2(t, "MC 1.21.11 | FPS: " + fps + " | XYZ: " + (int)px + "/" + (int)py + "/" + (int)pz + " | " + biome((int)px,(int)pz), 14, 18, 17, 1,1,1); }
+float cyChat = height - 250; for (Object obj : chatLog) { String str = String.valueOf(obj); r2(s, 10, cyChat - 2, str.length() * 10f + 14, 22, 0, 0, 0, 0.48f); t2(t, str, 16, cyChat, 16, 1, 1, 1); cyChat += 24; }
+if (chatOpen) { r2(s, 10, height-115, 620, 30, 0,0,0,0.78f); t2(t, "> " + chatInput + "_", 16, height-109, 17, 1,1,0.3f); }
+float hbW = 954, hbX = cx - hbW/2f, hbY = height - 68;
+if (gameMode.equals("Survival")) for (int i = 0; i < 10; i++) { r2(s, hbX + i * 21, hbY - 24, 17, 17, hp >= (i + 1) * 2 ? 0.88f : 0.2f, 0.1f, 0.1f, 1f); r2(s, hbX + hbW - 210 + i * 21, hbY - 24, 17, 17, hunger >= (i + 1) * 2 ? 0.78f : 0.2f, 0.45f, 0.16f, 1f); }
+for (int i = 0; i < 9; i++) sl2(s, ic, t, hbX + i * 54, hbY, 48, inv[i]);
+r2(s, hbX + smoothSlot * 54 - 3, hbY - 3, 54, 54, 1, 1, 1, 0.35f);
+if (uiOpen) {
+r2(s, 0,0,width,height,0,0,0,0.45f); float ix = cx - 260, iy = cy - 190; r2(s, ix, iy, 520, 380, 0.78f,0.78f,0.78f,1f);
+for (int i = 0; i < 36; i++) { int sIdx = i < 27 ? i + 9 : i - 27; sl2(s, ic, t, ix + 16 + (i % 9) * 48, i < 27 ? iy + 180 + (i / 9) * 48 : iy + 332, 44, inv[sIdx]); }
+if (uiType.equals("creative")) { int col = 0, row = 0; for (int id = 1; id < ITEMS.length; id++) if (ITEMS[id] != null && !ITEMS[id].hidden) { sl2(s, ic, t, ix + 16 + col * 36, iy + 16 + row * 32, 30, new Slot(id, 1)); col++; if (col >= 13) { col = 0; row++; } if (row >= 5) break; } }
+}
+if (pauseOpen) { r2(s, 0,0,width,height,0,0,0,0.55f); b2(s, t, cx-180, 260, 360, 48, "Вернуться в игру"); b2(s, t, cx-180, 320, 360, 48, "Режим: " + gameMode); b2(s, t, cx-180, 380, 360, 48, "Сохранить и выйти в меню"); }
+}
+flush2D(s, 0, 0f); flush2D(ic, atlasTex, 1f); flush2D(t, fontTex, 1f);
+}
+static void b2(List<Float> s, List<Float> t, float x, float y, float w, float h, String lbl) { boolean hvr=in(lastMx,lastMy,x,y,w,h); r2(s,x-2,y-2,w+4,h+4,0.1f,0.1f,0.1f,1f); r2(s,x,y,w,h,hvr?0.48f:0.44f,hvr?0.54f:0.44f,hvr?0.72f:0.44f,1f); t2(t,lbl,x+(w-lbl.length()*9f)/2f,y+(h-17)/2f,17,1,1,1); }
+static void sl2(List s, List ic, List t, float x, float y, float sz, Slot it) { r2(s,x-2,y-2,sz+4,sz+4,0.22f,0.22f,0.22f,1f); r2(s,x,y,sz,sz,0.54f,0.54f,0.54f,1f); if (it!=null && it.id>0 && ITEMS[it.id]!=null) { int tl=ITEMS[it.id].tS; float u0=(tl%16)/16f,v0=(tl/16)/16f; q2(ic,x+6,y+6,sz-12,sz-12,u0,v0,u0+1f/16f,v0+1f/16f,1,1,1,1); if (it.cnt>1) t2(t,String.valueOf(it.cnt),x+sz-20,y+sz-16,14,1,1,1); } }
+static void t2(List<Float> t, String str, float x, float y, float sz, float r, float g, float b) { float cx=x; for (int i=0;i<str.length();i++) { int idx=CHARS.indexOf(str.charAt(i)); if (idx>=0) { float u0=(idx%16)/16f,v0=(idx/16)/12f; q2(t,cx+2f,y+2f,sz,sz,u0,v0,u0+1f/16f,v0+1f/12f,r*0.2f,g*0.2f,b*0.2f,1f); q2(t,cx,y,sz,sz,u0,v0,u0+1f/16f,v0+1f/12f,r,g,b,1f); float cw=(idx<CHAR_W.length)?CHAR_W[idx]:14f; cx+=(cw/32f)*sz; } else cx+=sz*0.4f; } }
+static void r2(List v, float x, float y, float w, float h, float r, float g, float b, float a) { q2(v,x,y,w,h,0,0,1,1,r,g,b,a); }
+static void q2(List v, float x, float y, float w, float h, float u0, float v0, float u1, float v1, float r, float g, float b, float a) { p2(v,x,y,u0,v0,r,g,b,a); p2(v,x+w,y,u1,v0,r,g,b,a); p2(v,x+w,y+h,u1,v1,r,g,b,a); p2(v,x,y,u0,v0,r,g,b,a); p2(v,x+w,y+h,u1,v1,r,g,b,a); p2(v,x,y+h,u0,v1,r,g,b,a); }
+static void p2(List v, float x, float y, float u, float vt, float r, float g, float b, float a) { v.add(x); v.add(y); v.add(u); v.add(vt); v.add(r); v.add(g); v.add(b); v.add(a); }
+static void flush2D(List<Float> v, int tex, float uT) { if (v.isEmpty()) return; glUniform1f(glGetUniformLocation(uiShader,"uUseTex"),uT); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,tex>0?tex:atlasTex); glUniform1i(glGetUniformLocation(uiShader,"uTex"),0); FloatBuffer fb=BufferUtils.createFloatBuffer(v.size()); for (int i=0;i<v.size();i++) fb.put((Float)v.get(i)); fb.flip(); glBindVertexArray(uiVao); glBindBuffer(GL_ARRAY_BUFFER,uiVbo); glBufferData(GL_ARRAY_BUFFER,fb,GL_STREAM_DRAW); glVertexAttribPointer(0,2,GL_FLOAT,false,32,0); glEnableVertexAttribArray(0); glVertexAttribPointer(1,2,GL_FLOAT,false,32,8); glEnableVertexAttribArray(1); glVertexAttribPointer(2,4,GL_FLOAT,false,32,16); glEnableVertexAttribArray(2); glDrawArrays(GL_TRIANGLES,0,v.size()/8); }
+static int makeShader(String vs, String fs) { int v=glCreateShader(GL_VERTEX_SHADER); glShaderSource(v,vs); glCompileShader(v); int f=glCreateShader(GL_FRAGMENT_SHADER); glShaderSource(f,fs); glCompileShader(f); int p=glCreateProgram(); glAttachShader(p,v); glAttachShader(p,f); glLinkProgram(p); return p; }
+}
