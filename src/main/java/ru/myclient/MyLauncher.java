@@ -173,10 +173,10 @@ public class MyLauncher extends JFrame {
 
         JLabel h1 = new JLabel("Профиль игрока и выбор ядра");
         h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        h1.setForeground(TEXT_MAIN);
+        h1.setForeground(TEXT_MAIN); h1.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel card1 = createCard("Аккаунт (Оффлайн никнейм — пустое поле = случайный ник)");
-        nickField.setMaximumSize(new Dimension(560, 36));
+        nickField.setMaximumSize(new Dimension(568, 38)); nickField.setPreferredSize(new Dimension(568, 38)); nickField.setAlignmentX(Component.LEFT_ALIGNMENT);
         nickField.setFont(new Font("Segoe UI", Font.BOLD, 15));
         nickField.setBackground(BG_DARK);
         nickField.setForeground(TEXT_MAIN);
@@ -185,14 +185,14 @@ public class MyLauncher extends JFrame {
         card1.add(nickField);
 
         JPanel card2 = createCard("Версия игры (от 1.0 до новейших)");
-        versionBox.setMaximumSize(new Dimension(560, 38));
+        versionBox.setMaximumSize(new Dimension(568, 38)); versionBox.setPreferredSize(new Dimension(568, 38)); versionBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         versionBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
         versionBox.setBackground(BG_DARK);
         versionBox.setForeground(TEXT_MAIN);
         card2.add(versionBox);
 
         JPanel card3 = createCard("Модификация / Загрузчик (FPS и Моды)");
-        loaderBox.setMaximumSize(new Dimension(560, 38));
+        loaderBox.setMaximumSize(new Dimension(568, 38)); loaderBox.setPreferredSize(new Dimension(568, 38)); loaderBox.setAlignmentX(Component.LEFT_ALIGNMENT);
         loaderBox.setFont(new Font("Segoe UI", Font.BOLD, 14));
         loaderBox.setBackground(BG_DARK);
         loaderBox.setForeground(ACCENT);
@@ -216,7 +216,7 @@ public class MyLauncher extends JFrame {
 
         JLabel h1 = new JLabel("Директории клиента (.minecraft архитектура)");
         h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        h1.setForeground(TEXT_MAIN);
+        h1.setForeground(TEXT_MAIN); h1.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(h1);
         p.add(Box.createVerticalStrut(16));
 
@@ -251,7 +251,7 @@ p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
 p.setBorder(new EmptyBorder(24, 28, 24, 28));
 JLabel h1 = new JLabel("Настройки производительности и памяти");
 h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-h1.setForeground(TEXT_MAIN);
+h1.setForeground(TEXT_MAIN); h1.setAlignmentX(Component.LEFT_ALIGNMENT);
 JPanel card = createCard("Оперативная память (JVM Heap)");
 ramLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
 ramLabel.setForeground(ACCENT);
@@ -295,10 +295,10 @@ JPanel card = new JPanel();
 card.setBackground(BG_CARD);
 card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
 card.setBorder(new EmptyBorder(12, 16, 12, 16));
-card.setMaximumSize(new Dimension(600, 105));
+card.setMaximumSize(new Dimension(600, 105)); card.setPreferredSize(new Dimension(600, 100)); card.setAlignmentX(Component.LEFT_ALIGNMENT);
 JLabel lbl = new JLabel(title);
 lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
-lbl.setForeground(TEXT_DIM);
+lbl.setForeground(TEXT_DIM); lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
 card.add(lbl);
 card.add(Box.createVerticalStrut(6));
 return card;
