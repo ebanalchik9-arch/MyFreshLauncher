@@ -1,0 +1,16 @@
+.gradle/
+build/
+config/
+game_data/
+logs/
+run/
+screenshots/
+*.log
+*.txt
+*.bak
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+launcher_config.properties
+.idea/
+.vscode/
+*.iml
