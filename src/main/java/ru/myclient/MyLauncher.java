@@ -4,6 +4,8 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.*;
@@ -35,7 +37,6 @@ public class MyLauncher extends JFrame {
     private final JLabel statusLabel = new JLabel("Загрузка списка версий Mojang...");
     private final JProgressBar progressBar = new JProgressBar(0, 100);
     private final JButton playButton = new JButton("ИГРАТЬ");
-    private final JButton themeButton = new JButton("Тема: Тёмная");
     private final JTextArea logArea = new JTextArea();
 
     private final List<List<String>> allVersions = new ArrayList<>();
@@ -44,6 +45,7 @@ public class MyLauncher extends JFrame {
     private String savedVersion = "MyFreshClient 1.21.11 (Fabric + HUD)";
     private String savedLoader = "Fabric + FPS Boost (Sodium)";
     private boolean isDarkTheme = true;
+    private ThemeSwitch themeSwitch;
 
     private final List<JPanel> darkPanels = new ArrayList<>();
     private final List<JPanel> sidePanels = new ArrayList<>();
@@ -53,6 +55,33 @@ public class MyLauncher extends JFrame {
     private final List<JButton> cardButtons = new ArrayList<>();
 
     private static final Color ACCENT = new Color(64, 201, 128);
+
+    class ThemeSwitch extends JComponent {
+        ThemeSwitch() {
+            setPreferredSize(new Dimension(54, 28));
+            setMaximumSize(new Dimension(54, 28));
+            setCursor(new Cursor(Cursor.HAND_CURSOR));
+            setToolTipText("Переключить тему (Тёмная / Светлая)");
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) {
+                    isDarkTheme = !isDarkTheme;
+                    applyTheme();
+                    saveConfig();
+                }
+            });
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(isDarkTheme ? new Color(48, 54, 70) : new Color(205, 212, 226));
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 28, 28);
+            g2.setColor(isDarkTheme ? ACCENT : new Color(255, 195, 50));
+            int knobX = isDarkTheme ? getWidth() - 24 : 4;
+            g2.fillOval(knobX, 4, 20, 20);
+            g2.dispose();
+        }
+    }
 
     public MyLauncher() {
         setTitle("MyFreshLauncher Pro — Vanilla / Fabric / Forge / OptiFine");
@@ -66,6 +95,7 @@ public class MyLauncher extends JFrame {
             new File(d).mkdirs();
         }
 
+        themeSwitch = new ThemeSwitch();
         add(buildSidebar(), BorderLayout.WEST);
         add(buildMainArea(), BorderLayout.CENTER);
         loadConfig();
@@ -113,7 +143,7 @@ public class MyLauncher extends JFrame {
         logArea.setBackground(isDarkTheme ? new Color(12, 14, 18) : new Color(250, 251, 253));
         logArea.setForeground(isDarkTheme ? new Color(180, 230, 190) : new Color(30, 40, 55));
 
-        themeButton.setText(isDarkTheme ? "Тема: Тёмная" : "Тема: Светлая");
+        if (themeSwitch != null) themeSwitch.repaint();
         repaint();
     }
 
@@ -147,10 +177,19 @@ public class MyLauncher extends JFrame {
         side.add(navBtn("Консоль логов", "logs"));
 
         side.add(Box.createVerticalGlue());
-        JLabel verInfo = new JLabel("Поддержка: Fabric / Sodium");
-        verInfo.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        dimLabels.add(verInfo);
-        side.add(verInfo);
+
+        JPanel themeRow = new JPanel(new BorderLayout(8, 0));
+        themeRow.setMaximumSize(new Dimension(180, 32));
+        themeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidePanels.add(themeRow);
+
+        JLabel tLbl = new JLabel("Тёмная тема");
+        tLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        dimLabels.add(tLbl);
+
+        themeRow.add(tLbl, BorderLayout.WEST);
+        themeRow.add(themeSwitch, BorderLayout.EAST);
+        side.add(themeRow);
         return side;
     }
 
@@ -181,64 +220,39 @@ public class MyLauncher extends JFrame {
         bottom.setBorder(new EmptyBorder(12, 20, 12, 20));
         sidePanels.add(bottom);
 
-        statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-
-        progressBar.setPreferredSize(new Dimension(600, 6));
-        progressBar.setForeground(ACCENT);
-        progressBar.setBorderPainted(false);
-
-        playButton.setPreferredSize(new Dimension(180, 44));
-        playButton.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        playButton.setBackground(ACCENT);
-        playButton.setForeground(Color.WHITE);
-        playButton.setFocusPainted(false);
-        playButton.setBorderPainted(false);
-        playButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        playButton.addActionListener(e -> launchSelected());
-
-        JPanel leftBottom = new JPanel(new BorderLayout(0, 6));
-        leftBottom.setOpaque(false);
-        leftBottom.add(statusLabel, BorderLayout.NORTH);
-        leftBottom.add(progressBar, BorderLayout.SOUTH);
-
-        bottom.add(leftBottom, BorderLayout.CENTER);
-        bottom.add(playButton, BorderLayout.EAST);
-        wrapper.add(bottom, BorderLayout.SOUTH);
-        return wrapper;
-    }
-
-    private JPanel buildPlayPage() {
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBorder(new EmptyBorder(20, 28, 20, 28));
-        darkPanels.add(p);
-
-        JPanel topRow = new JPanel(new BorderLayout());
-        topRow.setMaximumSize(new Dimension(600, 38));
-        topRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        darkPanels.add(topRow);
-
-        JLabel h1 = new JLabel("Профиль игрока и выбор ядра");
-        h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        mainLabels.add(h1);
-
-        themeButton.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        themeButton.setFocusPainted(false);
-        themeButton.setBorder(new EmptyBorder(6, 14, 6, 14));
-        themeButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        themeButton.addActionListener(e -> {
-            isDarkTheme = !isDarkTheme;
-            applyTheme();
-            saveConfig();
-        });
-        cardButtons.add(themeButton);
-
-        topRow.add(h1, BorderLayout.WEST);
-        topRow.add(themeButton, BorderLayout.EAST);
-
-        JPanel card1 = createCard("Аккаунт (Оффлайн никнейм — пустое поле = случайный ник)");
-        nickField.setMaximumSize(new Dimension(568, 38));
-        nickField.setPreferredSize(new Dimension(568, 38));
+statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+progressBar.setPreferredSize(new Dimension(600, 6));
+progressBar.setForeground(ACCENT);
+progressBar.setBorderPainted(false);
+playButton.setPreferredSize(new Dimension(180, 44));
+playButton.setFont(new Font("Segoe UI", Font.BOLD, 16));
+playButton.setBackground(ACCENT);
+playButton.setForeground(Color.WHITE);
+playButton.setFocusPainted(false);
+playButton.setBorderPainted(false);
+playButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
+playButton.addActionListener(e -> launchSelected());
+JPanel leftBottom = new JPanel(new BorderLayout(0, 6));
+leftBottom.setOpaque(false);
+leftBottom.add(statusLabel, BorderLayout.NORTH);
+leftBottom.add(progressBar, BorderLayout.SOUTH);
+bottom.add(leftBottom, BorderLayout.CENTER);
+bottom.add(playButton, BorderLayout.EAST);
+wrapper.add(bottom, BorderLayout.SOUTH);
+return wrapper;
+}
+private JPanel buildPlayPage() {
+JPanel p = new JPanel();
+p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+p.setBorder(new EmptyBorder(20, 28, 20, 28));
+darkPanels.add(p);
+JLabel h1 = new JLabel("Профиль игрока и выбор ядра");
+h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
+h1.setAlignmentX(Component.LEFT_ALIGNMENT);
+mainLabels.add(h1);
+JPanel card1 = createCard("Аккаунт (Оффлайн никнейм — пустое поле = случайный ник)");
+nickField.setMaximumSize(new Dimension(568, 38));
+nickField.setPreferredSize(new Dimension(568, 38));
 nickField.setFont(new Font("Segoe UI", Font.BOLD, 15));
 nickField.setAlignmentX(Component.LEFT_ALIGNMENT);
 card1.add(nickField);
@@ -304,7 +318,7 @@ JPanel p = new JPanel();
 p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
 p.setBorder(new EmptyBorder(24, 28, 24, 28));
 darkPanels.add(p);
-JLabel h1 = new JLabel("Настройки производительности и оформления");
+JLabel h1 = new JLabel("Настройки производительности и памяти");
 h1.setFont(new Font("Segoe UI", Font.BOLD, 20));
 h1.setAlignmentX(Component.LEFT_ALIGNMENT);
 mainLabels.add(h1);
@@ -323,25 +337,9 @@ ramLabel.setText("Выделенная RAM: " + mb + " МБ (" + String.format(L
 card.add(ramLabel);
 card.add(Box.createVerticalStrut(6));
 card.add(ramSlider);
-JPanel themeCard = createCard("Оформление интерфейса лаунчера");
-themeButton.setMaximumSize(new Dimension(568, 38));
-themeButton.setPreferredSize(new Dimension(568, 38));
-themeButton.setFont(new Font("Segoe UI", Font.BOLD, 14));
-themeButton.setFocusPainted(false);
-themeButton.setAlignmentX(Component.LEFT_ALIGNMENT);
-themeButton.setCursor(new Cursor(Cursor.HAND_CURSOR));
-themeButton.addActionListener(e -> {
-isDarkTheme = !isDarkTheme;
-applyTheme();
-saveConfig();
-});
-cardButtons.add(themeButton);
-themeCard.add(themeButton);
 p.add(h1);
 p.add(Box.createVerticalStrut(16));
 p.add(card);
-p.add(Box.createVerticalStrut(14));
-p.add(themeCard);
 return p;
 }
 private JPanel buildLogsPage() {
@@ -404,7 +402,7 @@ idx = json.indexOf(url, idx) + url.length();
 SwingUtilities.invokeLater(() -> {
 versionBox.removeAllItems();
 versionBox.addItem("MyFreshClient 1.21.11 (Fabric + HUD)");
-for (List<String> v : allVersions) versionBox.addItem(v.get(0));
+for (List v : allVersions) versionBox.addItem(v.get(0));
 versionBox.setSelectedItem(savedVersion);
 loaderBox.setSelectedItem(savedLoader);
 statusLabel.setText("Доступно версий: " + (allVersions.size() + 1) + " | Выбрано ядро: " + loaderBox.getSelectedItem());
@@ -447,7 +445,7 @@ while ((line = br.readLine()) != null) log(line);
 p.waitFor();
 } else {
 String verUrl = null;
-for (List<String> v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
+for (List v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
 if (verUrl != null) downloadAndRunGame(sel, verUrl, loader, fNick, ramMb);
 }
 } catch (Exception ex) {
@@ -522,7 +520,7 @@ client.send(HttpRequest.newBuilder(URI.create(assetUrl)).build(), HttpResponse.B
 if (idxFile.exists()) {
 SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка звуков и ассетов (" + assetId + ")..."));
 String idxJson = Files.readString(idxFile.toPath());
-List<String> hashes = new ArrayList<>();
+List hashes = new ArrayList<>();
 String hKey = (char)34 + "hash" + (char)34;
 int hPos = 0;
 while ((hPos = idxJson.indexOf(hKey, hPos)) >= 0) {
@@ -546,7 +544,7 @@ pool.shutdown();
 pool.awaitTermination(10, TimeUnit.MINUTES);
 }
 }
-List<String> cp = new ArrayList<>();
+List cp = new ArrayList<>();
 cp.add(clientJar.getAbsolutePath());
 int libPos = verJson.indexOf((char)34 + "libraries" + (char)34);
 SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка библиотек для " + verId + "..."));
@@ -608,7 +606,7 @@ log("Ошибка загрузки Fabric API: " + e.getMessage());
 log("Подсказка: для запуска " + loader + " установите его официальным инсталлятором в папку game_data.");
 }
 SwingUtilities.invokeLater(() -> statusLabel.setText("Запуск Minecraft " + verId + " (" + loader + ")..."));
-List<String> cmd = List.of(
+List cmd = List.of(
 "java", "-Xmx" + ramMb + "M", "-Djava.library.path=" + natDir.getAbsolutePath(),
 "-cp", String.join(File.pathSeparator, cp), mainClass,
 "--username", nick, "--version", verId, "--gameDir", "run",
