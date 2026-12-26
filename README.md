@@ -18,26 +18,43 @@
   * `Forge / OptiFine` — поддержка ручных профилей в `game_data/versions`.
 * **Встроенный клиентский модуль (`MyFreshClient 1.21.11`):** кастомный HUD поверх игры с отображением FPS и текущих координат XYZ.
 * **Offline-режим без аккаунта Microsoft:** ввод любого никнейма (или автоматическая генерация гостевого ника при пустом поле).
-* **Гибкая настройка памяти:** удобный слайдер выделения оперативной памяти (RAM от 1 до 16 ГБ) с автоматическим сохранением настроек между запусками.
+* **Гибкая настройка памяти:** слайдер выделения оперативной памяти (RAM от 1 до 16 ГБ) с автоматическим сохранением настроек.
 * **Быстрый доступ к директориям:** открытие папок `mods`, `resourcepacks`, `shaderpacks`, `saves` и `screenshots` в один клик, а также встроенная консоль логов.
 
-### Требования
+---
 
-* **Windows 10 / 11**
-* **Java Development Kit (JDK) 21** или новее
+### Подробная инструкция по установке и компиляции (Windows)
 
-### Сборка и запуск
-
-1. Склонируйте репозиторий или скачайте архив с кодом:
-   ```bash
-   git clone https://github.com/ebanalchik9-arch/MyFreshLauncher.git
-   cd MyFreshLauncher
+#### Шаг 1. Установите Java 21 (если ещё не установлена)
+Для работы лаунчера и Minecraft 1.21+ требуется **JDK 21** (или новее).
+1. Откройте любой терминал **PowerShell** (нажмите `Win + X` → **Терминал** или **Windows PowerShell**) и выполните:
+   ```powershell
+   winget install --id EclipseAdoptium.Temurin.21.JDK -e
    ```
-2. Скомпилируйте проект (при первом запуске Gradle автоматически скачает зависимости Fabric и Minecraft):
+2. После установки **обязательно закройте и откройте терминал заново**, чтобы система распознала команду `java`.
+
+#### Шаг 2. Скачайте исходный код проекта
+* **Вариант А (через архив ZIP — проще всего):**
+  1. Нажмите зелёную кнопку **`<> Code`** вверху этой страницы → **`Download ZIP`**.
+  2. Распакуйте архив в удобную папку (например, `C:\Games\MyFreshLauncher`).
+* **Вариант Б (через Git):**
+  ```powershell
+  git clone https://github.com/ebanalchik9-arch/MyFreshLauncher.git
+  cd MyFreshLauncher
+  ```
+
+#### Шаг 3. Откройте терминал именно внутри папки проекта
+Компилировать проект нужно **в корневой папке**, где лежат файлы `build.gradle`, `gradlew.bat` и `OpenLauncher.bat`:
+1. Откройте папку `MyFreshLauncher` в Проводнике Windows.
+2. Кликните мышкой по пустому месту в **адресной строке сверху** (где написан путь к папке), введите `powershell` и нажмите **Enter** — откроется окно терминала сразу с правильным путём (`PS C:\...\MyFreshLauncher>`).
+
+#### Шаг 4. Скомпилируйте проект и запустите лаунчер
+1. В открывшемся окне PowerShell введите команду компиляции (при первом запуске Gradle сам скачает ядро Minecraft и библиотеки Fabric, это займёт 1–3 минуты):
    ```powershell
    .\gradlew.bat compileJava
    ```
-3. Запустите лаунчер без окна консоли двойным кликом по **OpenLauncher.bat** (или через терминал `.\OpenLauncher.bat`).
+2. Дождитесь зелёной надписи **`BUILD SUCCESSFUL`**.
+3. Запустите лаунчер двойным кликом по файлу **`OpenLauncher.bat`** в папке проекта (или вынесите его ярлык на Рабочий стол). Чёрное окно консоли при запуске открываться не будет.
 
 ---
 
@@ -58,20 +75,37 @@ A lightweight custom **Minecraft Java Edition** launcher built with Java (Swing)
 * **Memory Management:** intuitive RAM allocation slider (1 GB to 16 GB) with automatic local config persistence between sessions.
 * **Quick Directory Access & Console:** one-click access to `mods`, `resourcepacks`, `shaderpacks`, `saves`, and `screenshots`, plus a built-in live log console.
 
-### Requirements
+---
 
-* **Windows 10 / 11**
-* **Java Development Kit (JDK) 21** or higher
+### Step-by-Step Build & Run Guide (Windows)
 
-### Build & Run
-
-1. Clone the repository or download the source archive:
-   ```bash
-   git clone https://github.com/ebanalchik9-arch/MyFreshLauncher.git
-   cd MyFreshLauncher
+#### Step 1. Install Java 21 (if not installed)
+**JDK 21** (or newer) is required to compile and run the launcher and Minecraft 1.21+.
+1. Open **PowerShell** (`Win + X` → **Terminal** / **PowerShell**) and run:
+   ```powershell
+   winget install --id EclipseAdoptium.Temurin.21.JDK -e
    ```
-2. Compile the project (Gradle will automatically fetch Fabric and Minecraft dependencies on the first run):
+2. **Restart your terminal** after installation so Windows recognizes the `java` command.
+
+#### Step 2. Download the Source Code
+* **Option A (Download ZIP):**
+  1. Click the green **`<> Code`** button at the top of this page → **`Download ZIP`**.
+  2. Extract the archive to a folder (for example, `C:\Games\MyFreshLauncher`).
+* **Option B (Git Clone):**
+  ```powershell
+  git clone https://github.com/ebanalchik9-arch/MyFreshLauncher.git
+  cd MyFreshLauncher
+  ```
+
+#### Step 3. Open PowerShell Inside the Project Folder
+You must run the build command **inside the root project folder** (where `build.gradle`, `gradlew.bat`, and `OpenLauncher.bat` are located):
+1. Open the extracted `MyFreshLauncher` folder in Windows File Explorer.
+2. Click the **address bar at the top**, type `powershell`, and press **Enter**. This opens PowerShell directly inside the project directory (`PS C:\...\MyFreshLauncher>`).
+
+#### Step 4. Compile and Launch
+1. In the PowerShell window, run the build command (on the first run, Gradle will automatically download Minecraft and Fabric dependencies — this takes 1–3 minutes):
    ```powershell
    .\gradlew.bat compileJava
    ```
-3. Launch the GUI without a console window by double-clicking **OpenLauncher.bat** (or running `.\OpenLauncher.bat` in PowerShell).
+2. Wait until you see **`BUILD SUCCESSFUL`**.
+3. Double-click **`OpenLauncher.bat`** in the project folder (or create a desktop shortcut for it) to start the launcher without a console window.
