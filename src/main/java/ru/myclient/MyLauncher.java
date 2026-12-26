@@ -56,6 +56,18 @@ public class MyLauncher extends JFrame {
 
     private static final Color ACCENT = new Color(64, 201, 128);
 
+    private float themeProgress = 1.0f;
+    private javax.swing.Timer themeTimer;
+
+    private static Color blend(Color c1, Color c2, float t) {
+        float inv = 1.0f - t;
+        return new Color(
+            Math.round(c1.getRed() * inv + c2.getRed() * t),
+            Math.round(c1.getGreen() * inv + c2.getGreen() * t),
+            Math.round(c1.getBlue() * inv + c2.getBlue() * t)
+        );
+    }
+
     class ThemeSwitch extends JComponent {
         ThemeSwitch() {
             setPreferredSize(new Dimension(54, 28));
@@ -65,8 +77,8 @@ public class MyLauncher extends JFrame {
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) {
                     isDarkTheme = !isDarkTheme;
-                    applyTheme();
                     saveConfig();
+                    startThemeAnimation();
                 }
             });
         }
@@ -74,13 +86,30 @@ public class MyLauncher extends JFrame {
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(isDarkTheme ? new Color(48, 54, 70) : new Color(205, 212, 226));
+            g2.setColor(blend(new Color(205, 212, 226), new Color(48, 54, 70), themeProgress));
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 28, 28);
-            g2.setColor(isDarkTheme ? ACCENT : new Color(255, 195, 50));
-            int knobX = isDarkTheme ? getWidth() - 24 : 4;
+            g2.setColor(blend(new Color(255, 195, 50), ACCENT, themeProgress));
+            int knobX = Math.round(4 + (getWidth() - 28) * themeProgress);
             g2.fillOval(knobX, 4, 20, 20);
             g2.dispose();
         }
+    }
+
+    private void startThemeAnimation() {
+        if (themeTimer != null && themeTimer.isRunning()) themeTimer.stop();
+        themeTimer = new javax.swing.Timer(15, e -> {
+            float target = isDarkTheme ? 1.0f : 0.0f;
+            float diff = target - themeProgress;
+            if (Math.abs(diff) < 0.04f) {
+                themeProgress = target;
+                applyThemeStep(themeProgress);
+                ((javax.swing.Timer) e.getSource()).stop();
+            } else {
+                themeProgress += diff * 0.25f;
+                applyThemeStep(themeProgress);
+            }
+        });
+        themeTimer.start();
     }
 
     public MyLauncher() {
@@ -107,12 +136,17 @@ public class MyLauncher extends JFrame {
     }
 
     private void applyTheme() {
-        Color bgDark = isDarkTheme ? new Color(18, 20, 26) : new Color(242, 244, 248);
-        Color bgSide = isDarkTheme ? new Color(24, 27, 35) : new Color(228, 232, 240);
-        Color bgCard = isDarkTheme ? new Color(30, 34, 44) : Color.WHITE;
-        Color textMain = isDarkTheme ? new Color(240, 242, 248) : new Color(24, 28, 36);
-        Color textDim = isDarkTheme ? new Color(145, 152, 170) : new Color(95, 105, 125);
-        Color borderCol = isDarkTheme ? new Color(60, 66, 85) : new Color(200, 206, 218);
+        themeProgress = isDarkTheme ? 1.0f : 0.0f;
+        applyThemeStep(themeProgress);
+    }
+
+    private void applyThemeStep(float t) {
+        Color bgDark = blend(new Color(242, 244, 248), new Color(18, 20, 26), t);
+        Color bgSide = blend(new Color(228, 232, 240), new Color(24, 27, 35), t);
+        Color bgCard = blend(Color.WHITE, new Color(30, 34, 44), t);
+        Color textMain = blend(new Color(24, 28, 36), new Color(240, 242, 248), t);
+        Color textDim = blend(new Color(95, 105, 125), new Color(145, 152, 170), t);
+        Color borderCol = blend(new Color(200, 206, 218), new Color(60, 66, 85), t);
 
         contentPanel.setBackground(bgDark);
         for (JPanel p : darkPanels) p.setBackground(bgDark);
@@ -133,15 +167,15 @@ public class MyLauncher extends JFrame {
         versionBox.setBackground(bgDark);
         versionBox.setForeground(textMain);
         loaderBox.setBackground(bgDark);
-        loaderBox.setForeground(isDarkTheme ? ACCENT : new Color(28, 145, 85));
+        loaderBox.setForeground(blend(new Color(28, 145, 85), ACCENT, t));
 
         ramSlider.setBackground(bgCard);
-        ramLabel.setForeground(isDarkTheme ? ACCENT : new Color(28, 145, 85));
+        ramLabel.setForeground(blend(new Color(28, 145, 85), ACCENT, t));
         statusLabel.setForeground(textDim);
         progressBar.setBackground(bgDark);
 
-        logArea.setBackground(isDarkTheme ? new Color(12, 14, 18) : new Color(250, 251, 253));
-        logArea.setForeground(isDarkTheme ? new Color(180, 230, 190) : new Color(30, 40, 55));
+        logArea.setBackground(blend(new Color(250, 251, 253), new Color(12, 14, 18), t));
+        logArea.setForeground(blend(new Color(30, 40, 55), new Color(180, 230, 190), t));
 
         if (themeSwitch != null) themeSwitch.repaint();
         repaint();
