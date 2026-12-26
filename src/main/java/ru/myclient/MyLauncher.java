@@ -132,6 +132,31 @@ public class MyLauncher extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) { saveConfig(); }
         });
+                addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) {
+                boolean wide = getWidth() >= 1100;
+                int sideW = wide ? 285 : 210;
+                int btnW = wide ? 245 : 180;
+                int btnH = wide ? 48 : 40;
+                int fontSz = wide ? 15 : 13;
+                if (!sidePanels.isEmpty()) {
+                    JPanel side = sidePanels.get(0);
+                    side.setPreferredSize(new Dimension(sideW, getHeight()));
+                    for (Component c : side.getComponents()) {
+                        if (c instanceof JButton b) {
+                            b.setMaximumSize(new Dimension(btnW, btnH));
+                            b.setPreferredSize(new Dimension(btnW, btnH));
+                            b.setFont(new Font("Segoe UI", Font.BOLD, fontSz));
+                        } else if (c instanceof JLabel lbl && "MYFRESH".equals(lbl.getText())) {
+                            lbl.setFont(new Font("Segoe UI", Font.BOLD, wide ? 30 : 24));
+                        } else if (c instanceof JPanel row) {
+                            row.setMaximumSize(new Dimension(btnW, 36));
+                        }
+                    }
+                    side.revalidate();
+                }
+            }
+        });
         fetchVersionsAsync();
     }
 
