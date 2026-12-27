@@ -178,7 +178,7 @@ public class MyLauncher extends JFrame {
             cardVerLbl.setText("Версия игры (от 1.0 до новейших)");
             cardLoaderLbl.setText("Модификация / Загрузчик (FPS и Моды)");
             loaderBox.addItem("Fabric + FPS Boost (Sodium)");
-            loaderBox.addItem("Fabric (Для модов)");
+            loaderBox.addItem("REALISTIC+GRAPHIC SHADERS"); loaderBox.addItem("Fabric (Для модов)");
             loaderBox.addItem("Vanilla (Чистая)");
             loaderBox.addItem("Forge (Ручной профиль)");
             loaderBox.addItem("OptiFine (Ручной профиль)");
@@ -209,7 +209,7 @@ cardNickLbl.setText("Account (Offline Username — leave empty for random guest)
 cardVerLbl.setText("Game Version (from 1.0 to latest)");
 cardLoaderLbl.setText("Mod Loader & Optimization (FPS / Mods)");
 loaderBox.addItem("Fabric + FPS Boost (Sodium)");
-loaderBox.addItem("Fabric (Modded)");
+loaderBox.addItem("REALISTIC+GRAPHIC SHADERS"); loaderBox.addItem("Fabric (Modded)");
 loaderBox.addItem("Vanilla (Unmodified)");
 loaderBox.addItem("Forge (Manual Profile)");
 loaderBox.addItem("OptiFine (Manual Profile)");
@@ -575,7 +575,11 @@ statusLabel.setText(isRuLang ? ("Подготовка " + sel + " для " + nic
 final String fNick = nick;
 new Thread(() -> {
 try {
-if (loaderIdx == 0 && (sel.startsWith("MyFreshClient") || sel.matches("1\\.(1[4-9]|2\\d).*"))) {
+String targetMcVer = sel.startsWith("MyFreshClient") ? "1.21.11" : sel;
+                boolean canMod = targetMcVer.startsWith("1.14") || targetMcVer.startsWith("1.15") || targetMcVer.startsWith("1.16") || targetMcVer.startsWith("1.17") || targetMcVer.startsWith("1.18") || targetMcVer.startsWith("1.19") || targetMcVer.startsWith("1.2") || targetMcVer.startsWith("2");
+                if (loaderIdx == 1 && canMod) {
+                    ensureRealisticShadersInstalled(targetMcVer);
+                } else if (loaderIdx == 0 && canMod) {
 ensureSodiumInstalled(sel.startsWith("MyFreshClient") ? "1.21.11" : sel);
 }
 if (sel.startsWith("MyFreshClient")) {
@@ -605,7 +609,64 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
 }
 }).start();
 }
-private void ensureSodiumInstalled(String mcVer) {
+    private void downloadModrinthAsset(String slug, String mcVer, String loaderParam, String ext, File targetDir) {
+        try {
+            File[] existing = targetDir.listFiles((d, name) -> name.toLowerCase().contains(slug.split("-")[0]) && (ext.equals(".zip") || name.contains(mcVer)));
+            if (existing != null && existing.length > 0) return;
+
+            HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+            String base = "https://" + "api.modrinth" + ".com/v2/project/" + slug + "/version";
+            String qUrl = loaderParam != null
+                ? base + "?loaders=%5B%22" + loaderParam + "%22%5D&game_versions=%5B%22" + mcVer + "%22%5D"
+                : base + "?game_versions=%5B%22" + mcVer + "%22%5D";
+            String json = client.send(HttpRequest.newBuilder(URI.create(qUrl)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
+            if (!json.contains(ext)) {
+                json = client.send(HttpRequest.newBuilder(URI.create(base)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
+            }
+            int urlPos = json.indexOf((char)34 + "url" + (char)34);
+            if (urlPos > 0) {
+                String modUrl = extractVal(json, "url", urlPos - 2);
+                String fileName = extractVal(json, "filename", urlPos - 2);
+                if (modUrl != null && fileName != null && modUrl.endsWith(ext)) {
+                    targetDir.mkdirs();
+                    client.send(HttpRequest.newBuilder(URI.create(modUrl)).build(), HttpResponse.BodyHandlers.ofFile(new File(targetDir, fileName).toPath()));
+                    log("Installed " + slug + ": " + fileName);
+                }
+            }
+        } catch (Exception e) {
+            log("Modrinth download skipped (" + slug + "): " + e.getMessage());
+        }
+    }
+
+    private void ensureRealisticShadersInstalled(String mcVer) {
+        SwingUtilities.invokeLater(() -> statusLabel.setText(isRuLang ? "Установка Sodium + Iris + BSL Shaders для " + mcVer + "..." : "Installing Sodium + Iris + BSL Shaders for " + mcVer + "..."));
+        File baseDir = mcVer.equals("1.21.11") ? new File("run") : new File("game_data/instances/" + mcVer);
+        File modsDir = new File(baseDir, "mods");
+        File shadersDir = new File(baseDir, "shaderpacks");
+        File cfgDir = new File(baseDir, "config");
+        modsDir.mkdirs();
+        shadersDir.mkdirs();
+        cfgDir.mkdirs();
+
+        downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("bsl-shaders", mcVer, null, ".zip", shadersDir);
+
+        try {
+            File[] packs = shadersDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
+            if (packs != null && packs.length > 0) {
+                File irisProps = new File(cfgDir, "iris.properties");
+                List<String> lines = List.of(
+                    "shaderPack=" + packs[0].getName(),
+                    "enableShaders=true"
+                );
+                Files.write(irisProps.toPath(), lines);
+                log("Активирован шейдерпак: " + packs[0].getName());
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void ensureSodiumInstalled(String mcVer) {
 try {
 File modsDir = mcVer.equals("1.21.11") ? new File("run/mods") : new File("game_data/instances/" + mcVer + "/mods"); modsDir.mkdirs();
 File[] existing = modsDir.listFiles((d, name) -> name.toLowerCase().contains("sodium") && name.contains(mcVer));
@@ -797,7 +858,7 @@ endUrl += target.length();
 String mainClass = extractVal(verJson, "mainClass", 0);
 if (mainClass == null) mainClass = "net.minecraft.client.main.Main";
         boolean isModern = verId.startsWith("1.14") || verId.startsWith("1.15") || verId.startsWith("1.16") || verId.startsWith("1.17") || verId.startsWith("1.18") || verId.startsWith("1.19") || verId.startsWith("1.2") || verId.startsWith("2");
-if ((loaderIdx == 0 || loaderIdx == 1) && isModern) {
+if ((loaderIdx == 0 || loaderIdx == 1 || loaderIdx == 2) && isModern) {
 try {
 String fabJson = client.send(HttpRequest.newBuilder(URI.create("https://meta.fabricmc.net/v2/versions/loader/" + verId)).build(), HttpResponse.BodyHandlers.ofString()).body();
 String loaderVer = extractVal(fabJson, "version", fabJson.indexOf((char)34 + "loader" + (char)34));
