@@ -565,8 +565,16 @@ if (!out.exists()) Files.copy(zis, out.toPath(), StandardCopyOption.REPLACE_EXIS
 }
 } catch (Exception ignored) {}
 }
-    private String findJava8() {
-        String[] roots = {"C:\\Program Files\\Eclipse Adoptium", "C:\\Program Files\\Java", "C:\\Program Files (x86)\\Java", "game_data"};
+        private String findJava8() {
+        String[] roots = {
+            "C:\\Program Files\\Eclipse Adoptium",
+            "C:\\Program Files\\Java",
+            "C:\\Program Files (x86)\\Java",
+            "C:\\Program Files\\Zulu",
+            "C:\\Program Files\\BellSoft",
+            "C:\\Program Files\\Amazon Corretto",
+            "game_data"
+        };
         for (String r : roots) {
             File dir = new File(r);
             if (!dir.exists() || !dir.isDirectory()) continue;
@@ -584,79 +592,86 @@ if (!out.exists()) Files.copy(zis, out.toPath(), StandardCopyOption.REPLACE_EXIS
     }
 
     private void downloadAndRunGame(String verId, String verUrl, String loader, String nick, int ramMb) throws Exception {
-HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
-SwingUtilities.invokeLater(() -> statusLabel.setText("Загрузка профиля " + verId + "..."));
-String verJson = client.send(HttpRequest.newBuilder(URI.create(verUrl)).build(), HttpResponse.BodyHandlers.ofString()).body();
-File verDir = new File("game_data/versions/" + verId);
-File natDir = new File("game_data/natives/" + verId);
-verDir.mkdirs();
-natDir.mkdirs();
-File clientJar = new File(verDir, verId + ".jar");
-int endJar = verJson.indexOf("/client.jar" + (char)34);
-int startJar = endJar >= 0 ? verJson.lastIndexOf((char)34, endJar) : -1;
-String clientUrl = (startJar >= 0 && endJar > startJar) ? verJson.substring(startJar + 1, endJar + 11) : null;
-if (clientUrl != null && (!clientJar.exists() || clientJar.length() < 500000)) {
-SwingUtilities.invokeLater(() -> statusLabel.setText("Скачивание клиента " + verId + ".jar..."));
-client.send(HttpRequest.newBuilder(URI.create(clientUrl)).build(), HttpResponse.BodyHandlers.ofFile(clientJar.toPath()));
-}
-int aIdx = verJson.indexOf((char)34 + "assetIndex" + (char)34);
-String assetId = aIdx >= 0 ? extractVal(verJson, "id", aIdx) : "legacy";
-String assetUrl = aIdx >= 0 ? extractVal(verJson, "url", aIdx) : null;
-if (assetUrl != null) {
-File idxFile = new File("game_data/assets/indexes/" + assetId + ".json");
-if (!idxFile.exists() || idxFile.length() == 0) {
-client.send(HttpRequest.newBuilder(URI.create(assetUrl)).build(), HttpResponse.BodyHandlers.ofFile(idxFile.toPath()));
-}
-if (idxFile.exists()) {
-SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка звуков и ассетов (" + assetId + ")..."));
-String idxJson = Files.readString(idxFile.toPath());
-List<String> hashes = new ArrayList<>();
-String hKey = (char)34 + "hash" + (char)34;
-int hPos = 0;
-while ((hPos = idxJson.indexOf(hKey, hPos)) >= 0) {
-String h = extractVal(idxJson, "hash", hPos);
-if (h != null && h.length() >= 40) hashes.add(h);
-hPos += 6;
-}
-ExecutorService pool = Executors.newFixedThreadPool(24);
-for (String h : hashes) {
-File objF = new File("game_data/assets/objects/" + h.substring(0, 2) + "/" + h);
-if (!objF.exists() || objF.length() == 0) {
-pool.submit(() -> {
-try {
-objF.getParentFile().mkdirs();
-client.send(HttpRequest.newBuilder(URI.create("https://resources.download.minecraft.net/" + h.substring(0, 2) + "/" + h)).build(), HttpResponse.BodyHandlers.ofFile(objF.toPath()));
-} catch (Exception ignored) {}
-});
-}
-}
-pool.shutdown();
-pool.awaitTermination(10, TimeUnit.MINUTES);
-}
-}
-List<String> cp = new ArrayList<>();
-cp.add(clientJar.getAbsolutePath());
-int libPos = verJson.indexOf((char)34 + "libraries" + (char)34);
-SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка библиотек для " + verId + "..."));
-while (libPos > 0) {
-int artPos = verJson.indexOf((char)34 + "artifact" + (char)34, libPos);
-if (artPos < 0) break;
-String path = extractVal(verJson, "path", artPos);
-String url = extractVal(verJson, "url", artPos);
-if (path == null || url == null) break;
-libPos = verJson.indexOf(url, artPos) + url.length();
-if (path.contains("linux") || path.contains("macos") || path.contains("osx")) continue;
-File lf = new File("game_data/libraries/" + path);
-if (!lf.exists() || lf.length() == 0) {
-lf.getParentFile().mkdirs();
-try { client.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofFile(lf.toPath())); } catch (Exception ignored) {}
-}
-if (lf.exists()) {
-if (path.contains("natives-windows")) extractNatives(lf, natDir);
-else if (!path.contains("natives")) cp.add(lf.getAbsolutePath());
-}
-}
-String cleanJson = verJson.replace("${arch}", "64");
+        log("=== Подготовка запуска версии " + verId + " ===");
+        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+        SwingUtilities.invokeLater(() -> statusLabel.setText("Загрузка профиля " + verId + "..."));
+        String verJson = client.send(HttpRequest.newBuilder(URI.create(verUrl)).build(), HttpResponse.BodyHandlers.ofString()).body();
+
+        File verDir = new File("game_data/versions/" + verId);
+        File natDir = new File("game_data/natives/" + verId);
+        verDir.mkdirs();
+        natDir.mkdirs();
+        File clientJar = new File(verDir, verId + ".jar");
+
+        int endJar = verJson.indexOf("/client.jar" + (char)34);
+        int startJar = endJar >= 0 ? verJson.lastIndexOf((char)34, endJar) : -1;
+        String clientUrl = (startJar >= 0 && endJar > startJar) ? verJson.substring(startJar + 1, endJar + 11) : null;
+        if (clientUrl != null && (!clientJar.exists() || clientJar.length() < 500000)) {
+            SwingUtilities.invokeLater(() -> statusLabel.setText("Скачивание клиента " + verId + ".jar..."));
+            client.send(HttpRequest.newBuilder(URI.create(clientUrl)).build(), HttpResponse.BodyHandlers.ofFile(clientJar.toPath()));
+        }
+
+        int aIdx = verJson.indexOf((char)34 + "assetIndex" + (char)34);
+        String assetId = aIdx >= 0 ? extractVal(verJson, "id", aIdx) : "legacy";
+        String assetUrl = aIdx >= 0 ? extractVal(verJson, "url", aIdx) : null;
+        if (assetUrl != null) {
+            File idxFile = new File("game_data/assets/indexes/" + assetId + ".json");
+            if (!idxFile.exists() || idxFile.length() == 0) {
+                client.send(HttpRequest.newBuilder(URI.create(assetUrl)).build(), HttpResponse.BodyHandlers.ofFile(idxFile.toPath()));
+            }
+            if (idxFile.exists()) {
+                SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка звуков и ассетов (" + assetId + ")..."));
+                String idxJson = Files.readString(idxFile.toPath());
+                List<String> hashes = new ArrayList<>();
+                String hKey = (char)34 + "hash" + (char)34;
+                int hPos = 0;
+                while ((hPos = idxJson.indexOf(hKey, hPos)) >= 0) {
+                    String h = extractVal(idxJson, "hash", hPos);
+                    if (h != null && h.length() >= 40) hashes.add(h);
+                    hPos += 6;
+                }
+                ExecutorService pool = Executors.newFixedThreadPool(24);
+                for (String h : hashes) {
+                    File objF = new File("game_data/assets/objects/" + h.substring(0, 2) + "/" + h);
+                    if (!objF.exists() || objF.length() == 0) {
+                        pool.submit(() -> {
+                            try {
+                                objF.getParentFile().mkdirs();
+                                client.send(HttpRequest.newBuilder(URI.create("https://resources.download.minecraft.net/" + h.substring(0, 2) + "/" + h)).build(), HttpResponse.BodyHandlers.ofFile(objF.toPath()));
+                            } catch (Exception ignored) {}
+                        });
+                    }
+                }
+                pool.shutdown();
+                pool.awaitTermination(10, TimeUnit.MINUTES);
+            }
+        }
+
+        List<String> cp = new ArrayList<>();
+        cp.add(clientJar.getAbsolutePath());
+        int libPos = verJson.indexOf((char)34 + "libraries" + (char)34);
+        SwingUtilities.invokeLater(() -> statusLabel.setText("Проверка библиотек для " + verId + "..."));
+        while (libPos > 0) {
+            int artPos = verJson.indexOf((char)34 + "artifact" + (char)34, libPos);
+            if (artPos < 0) break;
+            String path = extractVal(verJson, "path", artPos);
+            String url = extractVal(verJson, "url", artPos);
+            if (path == null || url == null) break;
+            libPos = verJson.indexOf(url, artPos) + url.length();
+
+            if (path.contains("linux") || path.contains("macos") || path.contains("osx")) continue;
+            File lf = new File("game_data/libraries/" + path);
+            if (!lf.exists() || lf.length() == 0) {
+                lf.getParentFile().mkdirs();
+                try { client.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofFile(lf.toPath())); } catch (Exception ignored) {}
+            }
+            if (lf.exists()) {
+                if (path.contains("natives-windows")) extractNatives(lf, natDir);
+                else if (!path.contains("natives")) cp.add(lf.getAbsolutePath());
+            }
+        }
+
+        String cleanJson = verJson.replace("$" + "{arch}", "64");
         for (String suffix : new String[]{"-natives-windows.jar", "-natives-windows-64.jar"}) {
             String target = suffix + (char)34;
             int endUrl = 0;
@@ -679,52 +694,79 @@ String cleanJson = verJson.replace("${arch}", "64");
         }
 
         String mainClass = extractVal(verJson, "mainClass", 0);
-if (mainClass == null) mainClass = "net.minecraft.client.main.Main";
-if (loader.startsWith("Fabric") && verId.matches("1\\.(1[4-9]|2\\d).*")) {
-SwingUtilities.invokeLater(() -> statusLabel.setText("Подключение Fabric Loader для " + verId + "..."));
-try {
-String fabJson = client.send(HttpRequest.newBuilder(URI.create("https://meta.fabricmc.net/v2/versions/loader/" + verId)).build(), HttpResponse.BodyHandlers.ofString()).body();
-String loaderVer = extractVal(fabJson, "version", fabJson.indexOf((char)34 + "loader" + (char)34));
-if (loaderVer != null) {
-String profJson = client.send(HttpRequest.newBuilder(URI.create("https://meta.fabricmc.net/v2/versions/loader/" + verId + "/" + loaderVer + "/profile/json")).build(), HttpResponse.BodyHandlers.ofString()).body();
-String fabMain = extractVal(profJson, "mainClass", 0);
-if (fabMain != null) mainClass = fabMain;
-int fPos = profJson.indexOf((char)34 + "libraries" + (char)34);
-while (fPos > 0) {
-String name = extractVal(profJson, "name", fPos);
-String baseUrl = extractVal(profJson, "url", fPos);
-if (name == null) break;
-fPos = profJson.indexOf(name, fPos) + name.length();
-String[] pts = name.split(":");
-if (pts.length == 3) {
-String relPath = pts[0].replace('.', '/') + "/" + pts[1] + "/" + pts[2] + "/" + pts[1] + "-" + pts[2] + ".jar";
-File flf = new File("game_data/libraries/" + relPath);
-if (!flf.exists()) {
-flf.getParentFile().mkdirs();
-String dl = (baseUrl != null ? baseUrl : "https://maven.fabricmc.net/") + relPath;
-try { client.send(HttpRequest.newBuilder(URI.create(dl)).build(), HttpResponse.BodyHandlers.ofFile(flf.toPath())); } catch (Exception ignored) {}
-}
-if (flf.exists()) cp.add(flf.getAbsolutePath());
-}
-}
-log("Fabric Loader " + loaderVer + " успешно подключен к " + verId);
-} else {
-log("Fabric недоступен для версии " + verId + ", запуск в режиме Vanilla.");
-}
+        if (mainClass == null) mainClass = "net.minecraft.client.main.Main";
+
+        boolean isModern = verId.matches("1\\.(1[4-9]|2\\d).*") || verId.matches("2[0-9]\\..*");
+        if (loader.startsWith("Fabric") && isModern) {
+            SwingUtilities.invokeLater(() -> statusLabel.setText("Подключение Fabric Loader для " + verId + "..."));
+            try {
+                String fabJson = client.send(HttpRequest.newBuilder(URI.create("https://meta.fabricmc.net/v2/versions/loader/" + verId)).build(), HttpResponse.BodyHandlers.ofString()).body();
+                String loaderVer = extractVal(fabJson, "version", fabJson.indexOf((char)34 + "loader" + (char)34));
+                if (loaderVer != null) {
+                    String profJson = client.send(HttpRequest.newBuilder(URI.create("https://meta.fabricmc.net/v2/versions/loader/" + verId + "/" + loaderVer + "/profile/json")).build(), HttpResponse.BodyHandlers.ofString()).body();
+                    String fabMain = extractVal(profJson, "mainClass", 0);
+                    if (fabMain != null) mainClass = fabMain;
+                    int fPos = profJson.indexOf((char)34 + "libraries" + (char)34);
+                    while (fPos > 0) {
+                        String name = extractVal(profJson, "name", fPos);
+                        String baseUrl = extractVal(profJson, "url", fPos);
+                        if (name == null) break;
+                        fPos = profJson.indexOf(name, fPos) + name.length();
+                        String[] pts = name.split(":");
+                        if (pts.length == 3) {
+                            String relPath = pts[0].replace('.', '/') + "/" + pts[1] + "/" + pts[2] + "/" + pts[1] + "-" + pts[2] + ".jar";
+                            File flf = new File("game_data/libraries/" + relPath);
+                            if (!flf.exists()) {
+                                flf.getParentFile().mkdirs();
+                                String dl = (baseUrl != null ? baseUrl : "https://maven.fabricmc.net/") + relPath;
+                                try { client.send(HttpRequest.newBuilder(URI.create(dl)).build(), HttpResponse.BodyHandlers.ofFile(flf.toPath())); } catch (Exception ignored) {}
+                            }
+                            if (flf.exists()) cp.add(flf.getAbsolutePath());
+                        }
+                    }
+                    log("Fabric Loader " + loaderVer + " подключен к " + verId);
+                }
 } catch (Exception e) {
-log("Ошибка загрузки Fabric API: " + e.getMessage());
+log("Fabric недоступен для " + verId + ", запуск Vanilla.");
 }
-} else if (loader.startsWith("Forge") || loader.startsWith("OptiFine")) {
-log("Подсказка: для запуска " + loader + " установите его официальным инсталлятором в папку game_data.");
 }
-SwingUtilities.invokeLater(() -> statusLabel.setText("Запуск Minecraft " + verId + " (" + loader + ")..."));
-List<String> cmd = List.of(
-"java", "-Xmx" + ramMb + "M", "-Djava.library.path=" + natDir.getAbsolutePath(),
-"-cp", String.join(File.pathSeparator, cp), mainClass,
-"--username", nick, "--version", verId, "--gameDir", "run",
-"--assetsDir", "game_data/assets", "--assetIndex", assetId,
-"--accessToken", "0", "--userType", "legacy", "--userProperties", "{}", "--uuid", "00000000-0000-0000-0000-000000000000"
-);
+boolean isLegacy = verId.matches("1\.([0-9]|1[0-6])(\.\d+)?");
+String javaBin = "java";
+if (isLegacy) {
+String j8 = findJava8();
+if (j8 != null) {
+javaBin = j8;
+log("Используется Java 8: " + j8);
+} else {
+log("ВНИМАНИЕ: Java 8 не найдена! Пробуем системную Java...");
+}
+}
+File instDir = isLegacy ? new File("game_data/instances/" + verId) : new File("run");
+instDir.mkdirs();
+List cmd = new ArrayList<>();
+cmd.add(javaBin);
+cmd.add("-Xmx" + ramMb + "M");
+cmd.add("-Djava.library.path=" + natDir.getAbsolutePath());
+cmd.add("-Dminecraft.applet.TargetDirectory=" + instDir.getAbsolutePath());
+cmd.add("-cp");
+cmd.add(String.join(File.pathSeparator, cp));
+cmd.add(mainClass);
+if (mainClass.contains("MinecraftApplet") || mainClass.endsWith(".Minecraft")) {
+cmd.add(nick);
+cmd.add("0");
+} else {
+cmd.add("--username"); cmd.add(nick);
+cmd.add("--version"); cmd.add(verId);
+cmd.add("--gameDir"); cmd.add(instDir.getAbsolutePath());
+cmd.add("--assetsDir"); cmd.add(new File("game_data/assets").getAbsolutePath());
+cmd.add("--assetIndex"); cmd.add(assetId);
+cmd.add("--accessToken"); cmd.add("0");
+cmd.add("--userType"); cmd.add("legacy");
+cmd.add("--userProperties"); cmd.add("{}");
+cmd.add("--uuid"); cmd.add("00000000-0000-0000-0000-000000000000");
+}
+log("Запуск процесса: " + javaBin + " (Main: " + mainClass + ")");
+SwingUtilities.invokeLater(() -> statusLabel.setText("Запуск Minecraft " + verId + "..."));
 ProcessBuilder pb = new ProcessBuilder(cmd);
 pb.redirectErrorStream(true);
 Process p = pb.start();
@@ -732,9 +774,9 @@ try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStre
 String l;
 while ((l = br.readLine()) != null) log(l);
 }
-p.waitFor();
-}
-private void loadConfig() {
+int code = p.waitFor();
+log("Процесс игры завершился с кодом: " + code);
+}private void loadConfig() {
 File cfg = new File("launcher_config.properties");
 if (!cfg.exists()) return;
 try (FileInputStream fis = new FileInputStream(cfg)) {
