@@ -869,7 +869,7 @@ Properties p = new Properties();
 p.setProperty("nick", nickField.getText().trim());
 p.setProperty("ram", String.valueOf(ramSlider.getValue()));
 p.setProperty("darkTheme", String.valueOf(isDarkTheme));
-p.setProperty("ruLang", String.valueOf(isRuLang)); p.setProperty("langChosen", String.valueOf(langChosen));
+p.setProperty("ruLang", String.valueOf(isRuLang)); p.setProperty("langChosen", "true");
 p.setProperty("loaderIdx", String.valueOf(Math.max(0, loaderBox.getSelectedIndex())));
 if (versionBox.getSelectedItem() != null) p.setProperty("version", versionBox.getSelectedItem().toString());
 p.store(fos, "MyFreshLauncher Config");
