@@ -197,7 +197,7 @@ public class MyLauncher extends JFrame {
             copyLogBtn.setText("Скопировать весь лог");
             playButton.setText("ИГРАТЬ");
             if (themeLabel != null) themeLabel.setText(isDarkTheme ? "Тёмная тема" : "Светлая тема");
-            if (statusLabel.getText().isEmpty() || statusLabel.getText().startsWith("Ready")) statusLabel.setText("Готов к запуску.");
+            if (!allVersions.isEmpty()) statusLabel.setText("Доступно версий: " + (allVersions.size() + 1)); else statusLabel.setText("Готов к запуску.");
 } else {
 navPlayBtn.setText("Home / Play");
 navFoldersBtn.setText("Folders & Mods");
@@ -228,7 +228,7 @@ cardRamLbl.setText("Allocated Memory (JVM Heap)");
 copyLogBtn.setText("Copy Full Log");
 playButton.setText("PLAY");
 if (themeLabel != null) themeLabel.setText(isDarkTheme ? "Dark Theme" : "Light Theme");
-if (statusLabel.getText().isEmpty() || statusLabel.getText().startsWith("Готов")) statusLabel.setText("Ready to launch.");
+if (!allVersions.isEmpty()) statusLabel.setText("Available versions: " + (allVersions.size() + 1)); else statusLabel.setText("Ready to launch.");
 }
 if (curLoader >= 0 && curLoader < loaderBox.getItemCount()) loaderBox.setSelectedIndex(curLoader);
 updateRamLabel();
