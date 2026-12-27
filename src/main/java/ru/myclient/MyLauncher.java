@@ -730,7 +730,7 @@ if (!out.exists()) Files.copy(zis, out.toPath(), StandardCopyOption.REPLACE_EXIS
 log("Fabric недоступен для " + verId + ", запуск Vanilla.");
 }
 }
-boolean isLegacy = verId.matches("1\.([0-9]|1[0-6])(\.\d+)?");
+boolean isLegacy = verId.matches("1\\.([0-9]|1[0-6])(\\.\\d+)?");
 String javaBin = "java";
 if (isLegacy) {
 String j8 = findJava8();
@@ -743,7 +743,7 @@ log("ВНИМАНИЕ: Java 8 не найдена! Пробуем системн
 }
 File instDir = isLegacy ? new File("game_data/instances/" + verId) : new File("run");
 instDir.mkdirs();
-List cmd = new ArrayList<>();
+List<String> cmd = new ArrayList<>();
 cmd.add(javaBin);
 cmd.add("-Xmx" + ramMb + "M");
 cmd.add("-Djava.library.path=" + natDir.getAbsolutePath());
