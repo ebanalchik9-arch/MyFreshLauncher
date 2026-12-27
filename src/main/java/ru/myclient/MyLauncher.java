@@ -779,7 +779,7 @@ endUrl += target.length();
 }
 String mainClass = extractVal(verJson, "mainClass", 0);
 if (mainClass == null) mainClass = "net.minecraft.client.main.Main";
-boolean isModern = verId.matches("1\.(1[4-9]|2\d).") || verId.matches("2[0-9]\..");
+        boolean isModern = verId.startsWith("1.14") || verId.startsWith("1.15") || verId.startsWith("1.16") || verId.startsWith("1.17") || verId.startsWith("1.18") || verId.startsWith("1.19") || verId.startsWith("1.2") || verId.startsWith("2");
 if ((loaderIdx == 0 || loaderIdx == 1) && isModern) {
 try {
 String fabJson = client.send(HttpRequest.newBuilder(URI.create("https://meta.fabricmc.net/v2/versions/loader/" + verId)).build(), HttpResponse.BodyHandlers.ofString()).body();
