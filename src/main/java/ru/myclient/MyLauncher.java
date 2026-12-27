@@ -607,7 +607,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
 }
 private void ensureSodiumInstalled(String mcVer) {
 try {
-File modsDir = new File("run/mods");
+File modsDir = mcVer.equals("1.21.11") ? new File("run/mods") : new File("game_data/instances/" + mcVer + "/mods"); modsDir.mkdirs();
 File[] existing = modsDir.listFiles((d, name) -> name.toLowerCase().contains("sodium") && name.contains(mcVer));
 if (existing != null && existing.length > 0) return;
 HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -670,7 +670,24 @@ log("[ERROR] Failed to install Java 8: " + e.getMessage());
 }
 return null;
 }
-private String findJava8() {
+    private String findJava25() {
+        String[] roots = {"C:\\Program Files\\Eclipse Adoptium", "C:\\Program Files\\Java", "C:\\Program Files\\Zulu", "C:\\Program Files\\BellSoft", "game_data"};
+        for (String r : roots) {
+            File dir = new File(r);
+            if (!dir.exists() || !dir.isDirectory()) continue;
+            File[] subs = dir.listFiles();
+            if (subs == null) continue;
+            for (File sub : subs) {
+                if (sub.getName().contains("25")) {
+                    File exe = new File(sub, "bin/java.exe");
+                    if (exe.exists()) return exe.getAbsolutePath();
+                }
+            }
+        }
+        return null;
+    }
+
+    private String findJava8() {
 String[] roots = {"C:\\Program Files\\Eclipse Adoptium", "C:\\Program Files\\Java", "C:\\Program Files (x86)\\Java", "C:\\Program Files\\Zulu", "C:\\Program Files\\BellSoft", "game_data"};
 for (String r : roots) {
 File dir = new File(r);
@@ -815,7 +832,7 @@ if (isLegacy) {
 String j8 = ensureJava8();
 if (j8 != null) javaBin = j8;
 }
-File instDir = isLegacy ? new File("game_data/instances/" + verId) : new File("run");
+File instDir = new File("game_data/instances/" + verId);
 instDir.mkdirs();
 List<String> cmd = new ArrayList<>();
 cmd.add(javaBin);
