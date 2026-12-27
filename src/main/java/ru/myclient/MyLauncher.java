@@ -565,7 +565,51 @@ if (!out.exists()) Files.copy(zis, out.toPath(), StandardCopyOption.REPLACE_EXIS
 }
 } catch (Exception ignored) {}
 }
-        private String findJava8() {
+            private String ensureJava8() {
+        String existing = findJava8();
+        if (existing != null) return existing;
+
+        File j8Dir = new File("game_data/java8");
+        File j8Exe = new File(j8Dir, "bin/java.exe");
+        if (j8Exe.exists()) return j8Exe.getAbsolutePath();
+
+        try {
+            SwingUtilities.invokeLater(() -> statusLabel.setText("Автоустановка Java 8 для старых версий (один раз)..."));
+            log("Java 8 не найдена на ПК. Скачиваю портативную Eclipse Temurin JRE 8...");
+            j8Dir.mkdirs();
+            File zipFile = new File("game_data/jre8.zip");
+            HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+            client.send(HttpRequest.newBuilder(URI.create("https://api.adoptium.net/v3/binary/latest/8/ga/windows/x64/jre/hotspot/normal/eclipse")).build(), HttpResponse.BodyHandlers.ofFile(zipFile.toPath()));
+
+            log("Распаковка Java 8 в game_data/java8...");
+            try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile))) {
+                ZipEntry entry;
+                while ((entry = zis.getNextEntry()) != null) {
+                    String name = entry.getName();
+                    int slash = name.indexOf('/');
+                    if (slash < 0 || slash == name.length() - 1) continue;
+                    String rel = name.substring(slash + 1);
+                    File out = new File(j8Dir, rel);
+                    if (entry.isDirectory()) {
+                        out.mkdirs();
+                    } else {
+                        out.getParentFile().mkdirs();
+                        Files.copy(zis, out.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+            }
+            zipFile.delete();
+            if (j8Exe.exists()) {
+                log("Java 8 успешно установлена: " + j8Exe.getAbsolutePath());
+                return j8Exe.getAbsolutePath();
+            }
+        } catch (Exception e) {
+            log("Ошибка автоустановки Java 8: " + e.getMessage());
+        }
+        return null;
+    }
+
+    private String findJava8() {
         String[] roots = {
             "C:\\Program Files\\Eclipse Adoptium",
             "C:\\Program Files\\Java",
@@ -573,7 +617,7 @@ if (!out.exists()) Files.copy(zis, out.toPath(), StandardCopyOption.REPLACE_EXIS
             "C:\\Program Files\\Zulu",
             "C:\\Program Files\\BellSoft",
             "C:\\Program Files\\Amazon Corretto",
-            "game_data"
+            "game_data", "game_data/java8"
         };
         for (String r : roots) {
             File dir = new File(r);
@@ -733,7 +777,7 @@ log("Fabric недоступен для " + verId + ", запуск Vanilla.");
 boolean isLegacy = verId.matches("1\\.([0-9]|1[0-6])(\\.\\d+)?");
 String javaBin = "java";
 if (isLegacy) {
-String j8 = findJava8();
+String j8 = ensureJava8();
 if (j8 != null) {
 javaBin = j8;
 log("Используется Java 8: " + j8);
