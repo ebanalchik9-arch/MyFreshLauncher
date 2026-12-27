@@ -46,7 +46,7 @@ public class MyLauncher extends JFrame {
     private String savedVersion = "MyFreshClient 1.21.11 (Fabric + HUD)";
     private int savedLoaderIdx = 0;
     private boolean isDarkTheme = true;
-    private boolean isRuLang = true;
+    private boolean isRuLang = true; private boolean langChosen = false;
     private ThemeSwitch themeSwitch;
 
     private final List<JPanel> darkPanels = new ArrayList<>();
@@ -860,7 +860,7 @@ ramSlider.setValue(Math.max(1024, Math.min(16384, ram)));
 savedVersion = p.getProperty("version", savedVersion);
 savedLoaderIdx = Integer.parseInt(p.getProperty("loaderIdx", "0"));
 isDarkTheme = Boolean.parseBoolean(p.getProperty("darkTheme", "true"));
-isRuLang = Boolean.parseBoolean(p.getProperty("ruLang", "true"));
+isRuLang = Boolean.parseBoolean(p.getProperty("ruLang", "true")); langChosen = Boolean.parseBoolean(p.getProperty("langChosen", "false"));
 } catch (Exception ignored) {}
 }
 private void saveConfig() {
@@ -869,7 +869,7 @@ Properties p = new Properties();
 p.setProperty("nick", nickField.getText().trim());
 p.setProperty("ram", String.valueOf(ramSlider.getValue()));
 p.setProperty("darkTheme", String.valueOf(isDarkTheme));
-p.setProperty("ruLang", String.valueOf(isRuLang));
+p.setProperty("ruLang", String.valueOf(isRuLang)); p.setProperty("langChosen", String.valueOf(langChosen));
 p.setProperty("loaderIdx", String.valueOf(Math.max(0, loaderBox.getSelectedIndex())));
 if (versionBox.getSelectedItem() != null) p.setProperty("version", versionBox.getSelectedItem().toString());
 p.store(fos, "MyFreshLauncher Config");
