@@ -579,7 +579,7 @@ if (loaderIdx == 0 && (sel.startsWith("MyFreshClient") || sel.matches("1\\.(1[4-
 ensureSodiumInstalled(sel.startsWith("MyFreshClient") ? "1.21.11" : sel);
 }
 if (sel.startsWith("MyFreshClient")) {
-Files.writeString(Path.of("gradle.properties"), "org.gradle.jvmargs=-Xmx2G\norg.gradle.configuration-cache=false\nplayerNick=" + fNick + "\nplayerRam=" + ramMb + "M\n");
+String jh = System.getProperty("java.home").replace("\\", "/"); Files.writeString(Path.of("gradle.properties"), "org.gradle.jvmargs=-Xmx2G\norg.gradle.configuration-cache=false\norg.gradle.java.home=" + jh + "\nplayerNick=" + fNick + "\nplayerRam=" + ramMb + "M\n");
 ProcessBuilder pb = new ProcessBuilder("cmd.exe", "/c", "gradlew.bat", "runClient", "--no-configuration-cache");
 pb.directory(new File("."));
 pb.redirectErrorStream(true);
@@ -611,10 +611,10 @@ File modsDir = new File("run/mods");
 File[] existing = modsDir.listFiles((d, name) -> name.toLowerCase().contains("sodium") && name.contains(mcVer));
 if (existing != null && existing.length > 0) return;
 HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
-String json = client.send(HttpRequest.newBuilder(URI.create("https://api.modrinth.com/v2/project/sodium/version")).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
-int vIdx = json.indexOf((char)34 + mcVer + (char)34);
-if (vIdx > 0) {
-int urlPos = json.indexOf((char)34 + "url" + (char)34, vIdx);
+            String qUrl = "https://" + "api.modrinth" + ".com/v2/project/sodium/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%22" + mcVer + "%22%5D"; String json = client.send(HttpRequest.newBuilder(URI.create(qUrl)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
+            int vIdx = json.indexOf((char)34 + "url" + (char)34);
+            if (vIdx > 0) {
+                int urlPos = vIdx;
 String modUrl = extractVal(json, "url", urlPos - 2);
 String fileName = extractVal(json, "filename", urlPos - 2);
 if (modUrl != null && fileName != null && modUrl.endsWith(".jar")) {
