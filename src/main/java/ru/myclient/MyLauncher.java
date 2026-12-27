@@ -480,7 +480,7 @@ ramSlider.setMinorTickSpacing(512);
 ramSlider.setSnapToTicks(true);
 ramSlider.setMaximumSize(new Dimension(688, 40));
 ramSlider.setAlignmentX(Component.LEFT_ALIGNMENT);
-ramSlider.addChangeListener(e -> updateRamLabel());
+ramSlider.addChangeListener(e -> { updateRamLabel(); if (!ramSlider.getValueIsAdjusting()) saveConfig(); });
 card.add(ramLabel);
 card.add(Box.createVerticalStrut(6));
 card.add(ramSlider);
