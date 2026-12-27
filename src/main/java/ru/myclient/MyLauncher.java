@@ -898,7 +898,109 @@ logArea.append(s + "\n");
 logArea.setCaretPosition(logArea.getDocument().getLength());
 });
 }
-public static void main(String[] args) {
-SwingUtilities.invokeLater(() -> new MyLauncher().setVisible(true));
-}
+private static void showLanguageDialogAndStart() {
+        File cfg = new File("launcher_config.properties");
+        boolean alreadyChosen = false;
+        if (cfg.exists()) {
+            try (FileInputStream fis = new FileInputStream(cfg)) {
+                Properties p = new Properties();
+                p.load(fis);
+                alreadyChosen = Boolean.parseBoolean(p.getProperty("langChosen", "false"));
+            } catch (Exception ignored) {}
+        }
+
+        if (alreadyChosen) {
+            new MyLauncher().setVisible(true);
+            return;
+        }
+
+        JFrame dlg = new JFrame("Language choice / Выбор языка");
+        dlg.setSize(450, 275);
+        dlg.setLocationRelativeTo(null);
+        dlg.setResizable(false);
+        dlg.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        Color bg = new Color(18, 20, 26);
+        Color card = new Color(30, 34, 44);
+        Color activeCol = new Color(64, 201, 128);
+
+        JPanel root = new JPanel();
+        root.setBackground(bg);
+        root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
+        root.setBorder(new EmptyBorder(26, 28, 26, 28));
+
+        JLabel title = new JLabel("Language choice / Выбор языка");
+        title.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        title.setForeground(new Color(240, 242, 248));
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        final boolean[] selectedRu = {false};
+
+        JPanel btnRow = new JPanel(new GridLayout(1, 2, 14, 0));
+        btnRow.setBackground(bg);
+        btnRow.setMaximumSize(new Dimension(380, 48));
+        btnRow.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JButton enBtn = new JButton("English");
+        JButton ruBtn = new JButton("Русский");
+        JButton applyBtn = new JButton("Apply / Выбрать");
+
+        for (JButton b : new JButton[]{enBtn, ruBtn}) {
+            b.setFont(new Font("Segoe UI", Font.BOLD, 15));
+            b.setFocusPainted(false);
+            b.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            b.setForeground(Color.WHITE);
+        }
+
+        Runnable updateChoice = () -> {
+            enBtn.setBackground(!selectedRu[0] ? activeCol : card);
+            enBtn.setBorder(BorderFactory.createLineBorder(!selectedRu[0] ? activeCol : new Color(65, 72, 90), 2));
+            ruBtn.setBackground(selectedRu[0] ? activeCol : card);
+            ruBtn.setBorder(BorderFactory.createLineBorder(selectedRu[0] ? activeCol : new Color(65, 72, 90), 2));
+            applyBtn.setText(selectedRu[0] ? "Выбрать" : "Apply");
+        };
+
+        enBtn.addActionListener(e -> { selectedRu[0] = false; updateChoice.run(); });
+        ruBtn.addActionListener(e -> { selectedRu[0] = true; updateChoice.run(); });
+
+        btnRow.add(enBtn);
+        btnRow.add(ruBtn);
+
+        applyBtn.setMaximumSize(new Dimension(380, 46));
+        applyBtn.setPreferredSize(new Dimension(380, 46));
+        applyBtn.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        applyBtn.setBackground(new Color(45, 155, 98));
+        applyBtn.setForeground(Color.WHITE);
+        applyBtn.setFocusPainted(false);
+        applyBtn.setBorderPainted(false);
+        applyBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        applyBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        applyBtn.addActionListener(e -> {
+            try {
+                Properties p = new Properties();
+                if (cfg.exists()) try (FileInputStream fis = new FileInputStream(cfg)) { p.load(fis); }
+                p.setProperty("ruLang", String.valueOf(selectedRu[0]));
+                p.setProperty("langChosen", "true");
+                try (FileOutputStream fos = new FileOutputStream(cfg)) { p.store(fos, "MyFreshLauncher Config"); }
+            } catch (Exception ignored) {}
+            dlg.dispose();
+            new MyLauncher().setVisible(true);
+        });
+
+        updateChoice.run();
+
+        root.add(title);
+        root.add(Box.createVerticalStrut(26));
+        root.add(btnRow);
+        root.add(Box.createVerticalStrut(22));
+        root.add(applyBtn);
+
+        dlg.setContentPane(root);
+        dlg.setVisible(true);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(MyLauncher::showLanguageDialogAndStart);
+    }
 }
