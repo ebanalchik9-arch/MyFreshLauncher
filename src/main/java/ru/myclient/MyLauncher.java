@@ -661,7 +661,44 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
                     "enableShaders=true"
                 );
                 Files.write(irisProps.toPath(), lines);
-                log("Активирован шейдерпак: " + packs[0].getName());
+
+                // Настраиваем реалистичное колыхание и густоту травы в профиле шейдера
+                File shaderCfg = new File(shadersDir, packs[0].getName() + ".txt");
+                List<String> sOpts = List.of(
+                    "WAVING_GRASS=true",
+                    "WAVING_LEAVES=true",
+                    "WAVING_PLANT=true",
+                    "WAVING_SPEED=1.35",
+                    "WAVING_AMPLITUDE=1.45",
+                    "SHADOW_ENTITY=true",
+                    "FOLIAGE_SUBSURFACE=true"
+                );
+                Files.write(shaderCfg.toPath(), sOpts);
+                log("Активирован шейдерпак с реалистичной травой: " + packs[0].getName());
+            }
+
+            // Скачиваем и включаем 3D-ресурспак пышной растительности (Better Leaves / Grass)
+            File rpDir = new File(baseDir, "resourcepacks");
+            rpDir.mkdirs();
+            downloadModrinthAsset("motschens-better-leaves", mcVer, null, ".zip", rpDir);
+            File[] rps = rpDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
+            if (rps != null && rps.length > 0) {
+                File optFile = new File(baseDir, "options.txt");
+                List<String> optLines = optFile.exists() ? new ArrayList<>(Files.readAllLines(optFile.toPath())) : new ArrayList<>();
+                String packEntry = "file/" + rps[0].getName();
+                boolean updated = false;
+                for (int i = 0; i < optLines.size(); i++) {
+                    if (optLines.get(i).startsWith("resourcePacks:")) {
+                        if (!optLines.get(i).contains(packEntry)) {
+                            optLines.set(i, optLines.get(i).replace("]", ",\"" + packEntry + "\"]").replace("[,", "["));
+                        }
+                        updated = true;
+                        break;
+                    }
+                }
+                if (!updated) optLines.add("resourcePacks:[\"vanilla\",\"fabric\",\"" + packEntry + "\"]");
+                Files.write(optFile.toPath(), optLines);
+                log("Подключён 3D-ресурспак растительности: " + rps[0].getName());
             }
         } catch (Exception ignored) {}
     }
