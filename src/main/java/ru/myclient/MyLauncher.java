@@ -549,7 +549,7 @@ idx = json.indexOf(url, idx) + url.length();
 SwingUtilities.invokeLater(() -> {
 versionBox.removeAllItems();
 versionBox.addItem("MyFreshClient 1.21.11 (Fabric + HUD)");
-for (List v : allVersions) versionBox.addItem(v.get(0));
+for (List<String> v : allVersions) versionBox.addItem(v.get(0));
 versionBox.setSelectedItem(savedVersion);
 statusLabel.setText(isRuLang ? ("Доступно версий: " + (allVersions.size() + 1)) : ("Available versions: " + (allVersions.size() + 1)));
 });
@@ -575,7 +575,7 @@ statusLabel.setText(isRuLang ? ("Подготовка " + sel + " для " + nic
 final String fNick = nick;
 new Thread(() -> {
 try {
-if (loaderIdx == 0 && (sel.startsWith("MyFreshClient") || sel.matches("1\.(1[4-9]|2\d).*"))) {
+if (loaderIdx == 0 && (sel.startsWith("MyFreshClient") || sel.matches("1\\.(1[4-9]|2\\d).*"))) {
 ensureSodiumInstalled(sel.startsWith("MyFreshClient") ? "1.21.11" : sel);
 }
 if (sel.startsWith("MyFreshClient")) {
@@ -591,7 +591,7 @@ while ((line = br.readLine()) != null) log(line);
 p.waitFor();
 } else {
 String verUrl = null;
-for (List v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
+for (List<String> v : allVersions) if (v.get(0).equals(sel)) verUrl = v.get(2);
 if (verUrl != null) downloadAndRunGame(sel, verUrl, loaderIdx, fNick, ramMb);
 }
 } catch (Exception ex) {
@@ -671,7 +671,7 @@ log("[ERROR] Failed to install Java 8: " + e.getMessage());
 return null;
 }
 private String findJava8() {
-String[] roots = {"C:\Program Files\Eclipse Adoptium", "C:\Program Files\Java", "C:\Program Files (x86)\Java", "C:\Program Files\Zulu", "C:\Program Files\BellSoft", "game_data"};
+String[] roots = {"C:\\Program Files\\Eclipse Adoptium", "C:\\Program Files\\Java", "C:\\Program Files (x86)\\Java", "C:\\Program Files\\Zulu", "C:\\Program Files\\BellSoft", "game_data"};
 for (String r : roots) {
 File dir = new File(r);
 if (!dir.exists() || !dir.isDirectory()) continue;
@@ -711,7 +711,7 @@ client.send(HttpRequest.newBuilder(URI.create(assetUrl)).build(), HttpResponse.B
 }
 if (idxFile.exists()) {
 String idxJson = Files.readString(idxFile.toPath());
-List hashes = new ArrayList<>();
+List<String> hashes = new ArrayList<>();
 String hKey = (char)34 + "hash" + (char)34;
 int hPos = 0;
 while ((hPos = idxJson.indexOf(hKey, hPos)) >= 0) {
@@ -735,7 +735,7 @@ pool.shutdown();
 pool.awaitTermination(10, TimeUnit.MINUTES);
 }
 }
-List cp = new ArrayList<>();
+List<String> cp = new ArrayList<>();
 cp.add(clientJar.getAbsolutePath());
 int libPos = verJson.indexOf((char)34 + "libraries" + (char)34);
 while (libPos > 0) {
@@ -809,7 +809,7 @@ if (flf.exists()) cp.add(flf.getAbsolutePath());
 }
 } catch (Exception ignored) {}
 }
-boolean isLegacy = verId.matches("1\.([0-9]|1[0-6])(\.\d+)?");
+boolean isLegacy = verId.matches("1\\.([0-9]|1[0-6])(\\.\\d+)?");
 String javaBin = "java";
 if (isLegacy) {
 String j8 = ensureJava8();
@@ -817,7 +817,7 @@ if (j8 != null) javaBin = j8;
 }
 File instDir = isLegacy ? new File("game_data/instances/" + verId) : new File("run");
 instDir.mkdirs();
-List cmd = new ArrayList<>();
+List<String> cmd = new ArrayList<>();
 cmd.add(javaBin);
 cmd.add("-Xmx" + ramMb + "M");
 cmd.add("-Djava.library.path=" + natDir.getAbsolutePath());
