@@ -917,7 +917,15 @@ if (exe.exists()) return exe.getAbsolutePath();
 }
 return null;
 }
-private void downloadAndRunGame(String verId, String verUrl, int loaderIdx, String nick, int ramMb) throws Exception {
+    private void enforceHighPerformanceGpu(String javaExec) {
+        try {
+            File f = new File(javaExec);
+            String fullPath = f.exists() ? f.getAbsolutePath() : (System.getProperty("java.home") + "\\bin\\java.exe");
+            new ProcessBuilder("reg", "add", "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences", "/v", fullPath, "/t", "REG_SZ", "/d", "GpuPreference=2;", "/f").start().waitFor();
+        } catch (Exception ignored) {}
+    }
+
+    private void downloadAndRunGame(String verId, String verUrl, int loaderIdx, String nick, int ramMb) throws Exception {
 HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
 String verJson = client.send(HttpRequest.newBuilder(URI.create(verUrl)).build(), HttpResponse.BodyHandlers.ofString()).body();
 File verDir = new File("game_data/versions/" + verId);
@@ -1069,7 +1077,7 @@ cmd.add("--userType"); cmd.add("legacy");
 cmd.add("--userProperties"); cmd.add("{}");
 cmd.add("--uuid"); cmd.add("00000000-0000-0000-0000-000000000000");
 }
-ProcessBuilder pb = new ProcessBuilder(cmd);
+enforceHighPerformanceGpu(javaBin); ProcessBuilder pb = new ProcessBuilder(cmd);
 pb.redirectErrorStream(true);
 Process p = pb.start();
 try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
