@@ -736,52 +736,130 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
 
     private void buildBuiltin3DGrassPack(File rpDir) {
         File outZip = new File(rpDir, "MyFresh3DGrass.zip");
-        if (outZip.exists() && outZip.length() > 2500) return;
         try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new FileOutputStream(outZip))) {
-            String mcmeta = "{\"pack\":{\"pack_format\":46,\"supported_formats\":[15,999],\"description\":\"MyFresh Realistic 3D Grass, Turf & Lush Leaves\"}}";
+            String mcmeta = "{\"pack\":{\"pack_format\":75,\"supported_formats\":[15,999],\"min_format\":15,\"max_format\":999,\"description\":\"MyFresh 3D Grass & Lush Leaves\"}}";
             zos.putNextEntry(new ZipEntry("pack.mcmeta"));
             zos.write(mcmeta.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             zos.closeEntry();
 
-            // 1. Реалистичный блок травы (сплошное сочное покрытие со всех сторон на склонах)
+            // 1. Блок травы: сплошная зелёная трава со всех боков и сверху
             String grassBlockModel = "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"minecraft:block/grass_block_top\",\"particle\":\"minecraft:block/dirt\"},\"elements\":[{\"from\":[0,0,0],\"to\":[16,16,16],\"faces\":{\"down\":{\"uv\":[0,0,16,16],\"texture\":\"#particle\",\"cullface\":\"down\"},\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"up\",\"tintindex\":0},\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"north\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"south\",\"tintindex\":0},\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"west\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"east\",\"tintindex\":0}}}]}";
             zos.putNextEntry(new ZipEntry("assets/minecraft/models/block/grass_block.json"));
             zos.write(grassBlockModel.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             zos.closeEntry();
 
-            // 2. Пышная 8-плоскостная 3D-трава и папоротники
+            // 2. Густая 3D-трава с наклонными травинками (видно объём даже сверху вниз)
             String[] grassBlocks = {"short_grass", "grass", "fern", "tall_grass_bottom", "tall_grass_top", "large_fern_bottom", "large_fern_top"};
             for (String gb : grassBlocks) {
                 String tex = gb.equals("grass") ? "short_grass" : gb;
                 String modelJson = "{\"ambientocclusion\":false,\"textures\":{\"cross\":\"minecraft:block/" + tex + "\",\"particle\":\"minecraft:block/" + tex + "\"},\"elements\":["
-                    + "{\"from\":[0.5,0,8],\"to\":[15.5,16,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                    + "{\"from\":[8,0,0.5],\"to\":[8,16,15.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                    + "{\"from\":[1,0,3.5],\"to\":[15,15,3.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                    + "{\"from\":[1,0,12.5],\"to\":[15,15,12.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                    + "{\"from\":[3.5,0,1],\"to\":[3.5,15,15],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                    + "{\"from\":[12.5,0,1],\"to\":[12.5,15,15],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}}"
+                    + "{\"from\":[-1,0,8],\"to\":[17,16,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[8,0,-1],\"to\":[8,16,17],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[-1,0,4],\"to\":[17,15,4],\"rotation\":{\"origin\":[8,0,4],\"axis\":\"x\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[-1,0,12],\"to\":[17,15,12],\"rotation\":{\"origin\":[8,0,12],\"axis\":\"x\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[4,0,-1],\"to\":[4,15,17],\"rotation\":{\"origin\":[4,0,8],\"axis\":\"z\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[12,0,-1],\"to\":[12,15,17],\"rotation\":{\"origin\":[12,0,8],\"axis\":\"z\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}}"
                     + "]}";
                 zos.putNextEntry(new ZipEntry("assets/minecraft/models/block/" + gb + ".json"));
                 zos.write(modelJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 zos.closeEntry();
             }
 
-            // 3. Объёмная пышная 3D-листва для всех пород деревьев
+            // 3. Объёмная пушистая 3D-листва деревьев
             String[] leafTypes = {"oak_leaves", "birch_leaves", "spruce_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "azalea_leaves", "flowering_azalea_leaves", "cherry_leaves", "pale_oak_leaves"};
             for (String lf : leafTypes) {
                 boolean noTint = lf.equals("cherry_leaves") || lf.equals("azalea_leaves") || lf.equals("flowering_azalea_leaves");
                 String tintStr = noTint ? "" : ",\"tintindex\":0";
                 String leafJson = "{\"parent\":\"minecraft:block/leaves\",\"textures\":{\"all\":\"minecraft:block/" + lf + "\"},\"elements\":["
                     + "{\"from\":[0,0,0],\"to\":[16,16,16],\"faces\":{\"down\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"down\"" + tintStr + "},\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"up\"" + tintStr + "},\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"north\"" + tintStr + "},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"south\"" + tintStr + "},\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"west\"" + tintStr + "},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"east\"" + tintStr + "}}},"
-                    + "{\"from\":[-4,-3,8],\"to\":[20,19,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}},"
-                    + "{\"from\":[8,-3,-4],\"to\":[8,19,20],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}},"
-                    + "{\"from\":[-3,8,-3],\"to\":[19,8,19],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"x\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"down\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}}"
+                    + "{\"from\":[-5,-4,8],\"to\":[21,20,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}},"
+                    + "{\"from\":[8,-4,-5],\"to\":[8,20,21],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}},"
+                    + "{\"from\":[-4,8,-4],\"to\":[20,8,20],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"x\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"down\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}}"
                     + "]}";
                 zos.putNextEntry(new ZipEntry("assets/minecraft/models/block/" + lf + ".json"));
                 zos.write(leafJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 zos.closeEntry();
             }
         } catch (Exception ignored) {}
+    }
+
+    private void ensureRealisticShadersInstalled(String mcVer) {
+        SwingUtilities.invokeLater(() -> statusLabel.setText(isRuLang ? "Оптимизация шейдеров и 3D-травы под " + mcVer + "..." : "Optimizing shaders & 3D grass for " + mcVer + "..."));
+        File baseDir = new File("game_data/instances/" + mcVer);
+        File modsDir = new File(baseDir, "mods");
+        File shadersDir = new File(baseDir, "shaderpacks");
+        File rpDir = new File(baseDir, "resourcepacks");
+        File cfgDir = new File(baseDir, "config");
+        modsDir.mkdirs(); shadersDir.mkdirs(); rpDir.mkdirs(); cfgDir.mkdirs();
+
+        if (mcVer.equals("1.21.11")) {
+            File libsDir = new File("build/libs");
+            if (libsDir.exists()) {
+                File[] builtJars = libsDir.listFiles((d, n) -> n.endsWith(".jar") && !n.contains("sources"));
+                if (builtJars != null && builtJars.length > 0) {
+                    try { Files.copy(builtJars[0].toPath(), new File(modsDir, builtJars[0].getName()).toPath(), StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
+                }
+            }
+        }
+
+        downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("bettergrassify", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
+
+        downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
+        downloadModrinthAsset("motschens-better-leaves", mcVer, null, ".zip", rpDir);
+        buildBuiltin3DGrassPack(rpDir);
+
+        try {
+            File[] packs = shadersDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
+            if (packs != null && packs.length > 0) {
+                Files.write(new File(cfgDir, "iris.properties").toPath(), List.of(
+                    "shaderPack=" + packs[0].getName(),
+                    "enableShaders=true"
+                ));
+                Files.write(new File(shadersDir, packs[0].getName() + ".txt").toPath(), List.of(
+                    "WAVING_GRASS=true",
+                    "WAVING_LEAVES=true",
+                    "WAVING_FOLIAGE=true",
+                    "WAVING_SPEED=1.35",
+"WAVING_AMPLITUDE=1.50",
+"CAVE_SMOKE=true",
+"GLOWING_ORE_MASTER=2",
+"SHADOW_QUALITY=2",
+"LIGHT_SHAFT=true",
+"CLOUD_STYLE_DEFINE=1"
+));
+}
+File[] rps = rpDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
+if (rps != null && rps.length > 0) {
+File optFile = new File(baseDir, "options.txt");
+List optLines = optFile.exists() ? new ArrayList<>(Files.readAllLines(optFile.toPath())) : new ArrayList<>();
+StringBuilder sb = new StringBuilder("resourcePacks:["vanilla","fabric"");
+StringBuilder incSb = new StringBuilder("incompatibleResourcePacks:[");
+for (int k = 0; k < rps.length; k++) {
+sb.append(","file/").append(rps[k].getName()).append(""");
+if (k > 0) incSb.append(",");
+incSb.append(""file/").append(rps[k].getName()).append(""");
+}
+sb.append("]");
+incSb.append("]");
+boolean updatedRp = false;
+boolean updatedInc = false;
+for (int i = 0; i < optLines.size(); i++) {
+if (optLines.get(i).startsWith("resourcePacks:")) {
+optLines.set(i, sb.toString());
+updatedRp = true;
+} else if (optLines.get(i).startsWith("incompatibleResourcePacks:")) {
+optLines.set(i, incSb.toString());
+updatedInc = true;
+}
+}
+if (!updatedRp) optLines.add(sb.toString());
+if (!updatedInc) optLines.add(incSb.toString());
+Files.write(optFile.toPath(), optLines);
+}} catch (Exception ignored) {}
     }
 
     private void ensureRealisticShadersInstalled(String mcVer) {
