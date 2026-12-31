@@ -756,7 +756,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("bettergrassify", mcVer, "fabric", ".jar", modsDir);
+
         downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
 
         downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
