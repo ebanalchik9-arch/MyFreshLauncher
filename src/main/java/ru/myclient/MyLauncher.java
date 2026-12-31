@@ -47,6 +47,54 @@ public class MyLauncher extends JFrame {
     private int savedLoaderIdx = 0;
     private boolean isDarkTheme = true;
     private boolean isRuLang = true; private boolean langChosen = false;
+        private boolean snowEnabled = true;
+
+    class SnowGlassPane extends JComponent {
+        private final double[] sx = new double[75];
+        private final double[] sy = new double[75];
+        private final double[] sp = new double[75];
+        private final int[] sz = new int[75];
+        private double tick = 0;
+
+        SnowGlassPane() {
+            Random r = new Random();
+            for (int i = 0; i < sx.length; i++) {
+                sx[i] = r.nextInt(1920);
+                sy[i] = r.nextInt(1080);
+                sp[i] = 0.8 + r.nextDouble() * 1.8;
+                sz[i] = 2 + r.nextInt(4);
+            }
+            new javax.swing.Timer(30, e -> {
+                if (!snowEnabled) return;
+                tick += 0.05;
+                int w = Math.max(860, getWidth());
+                int h = Math.max(540, getHeight());
+                for (int i = 0; i < sx.length; i++) {
+                    sy[i] += sp[i];
+                    sx[i] += Math.sin(tick + i) * 0.45;
+                    if (sy[i] > h) {
+                        sy[i] = -6;
+                        sx[i] = r.nextInt(w);
+                    }
+                }
+                repaint();
+            }).start();
+        }
+
+        @Override public boolean contains(int x, int y) { return false; }
+
+        @Override protected void paintComponent(Graphics g) {
+            if (!snowEnabled) return;
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(isDarkTheme ? new Color(255, 255, 255, 135) : new Color(90, 160, 235, 145));
+            for (int i = 0; i < sx.length; i++) {
+                g2.fillOval((int) sx[i], (int) sy[i], sz[i], sz[i]);
+            }
+            g2.dispose();
+        }
+    }
+
     private ThemeSwitch themeSwitch;
 
     private final List<JPanel> darkPanels = new ArrayList<>();
@@ -113,7 +161,7 @@ public class MyLauncher extends JFrame {
     }
 
     public MyLauncher() {
-        setTitle("MyFreshLauncher Pro — Vanilla / Fabric / Forge / OptiFine");
+        setTitle("MyFreshLauncher Pro — New Year Edition \u2744");
         setSize(860, 540);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -161,7 +209,7 @@ public class MyLauncher extends JFrame {
             }
         });
 
-        fetchVersionsAsync();
+        SnowGlassPane snowPane = new SnowGlassPane(); setGlassPane(snowPane); snowPane.setVisible(true); fetchVersionsAsync();
     }
 
     private void applyLanguage() {
@@ -292,7 +340,7 @@ JLabel logo = new JLabel("MYFRESH");
 logo.setFont(new Font("Segoe UI", Font.BOLD, 24));
 logo.setForeground(ACCENT);
 logo.setAlignmentX(Component.LEFT_ALIGNMENT);
-JLabel badge = new JLabel("CLIENT & LAUNCHER");
+JLabel badge = new JLabel("NEW YEAR EDITION \u2744"); badge.setForeground(new Color(120, 210, 255));
 badge.setFont(new Font("Segoe UI", Font.BOLD, 11));
 badge.setAlignmentX(Component.LEFT_ALIGNMENT);
 dimLabels.add(badge);
@@ -325,7 +373,26 @@ applyLanguage();
 saveConfig();
 });
 cardButtons.add(langButton);
-side.add(langButton);
+        JPanel langSnowRow = new JPanel(new BorderLayout(6, 0));
+        langSnowRow.setMaximumSize(new Dimension(180, 38));
+        langSnowRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidePanels.add(langSnowRow);
+
+        JButton snowBtn = new JButton("\u2744");
+        snowBtn.setPreferredSize(new Dimension(42, 38));
+        snowBtn.setFont(new Font("Segoe UI Symbol", Font.BOLD, 15));
+        snowBtn.setFocusPainted(false);
+        snowBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        snowBtn.setToolTipText("Snow ON / OFF");
+        snowBtn.addActionListener(e -> {
+            snowEnabled = !snowEnabled;
+            getGlassPane().repaint();
+        });
+        cardButtons.add(snowBtn);
+
+        langSnowRow.add(langButton, BorderLayout.CENTER);
+        langSnowRow.add(snowBtn, BorderLayout.EAST);
+        side.add(langSnowRow);
 side.add(Box.createVerticalStrut(10));
 JPanel themeRow = new JPanel(new BorderLayout(8, 0));
 themeRow.setMaximumSize(new Dimension(180, 32));
