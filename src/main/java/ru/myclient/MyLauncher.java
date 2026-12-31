@@ -754,7 +754,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         }
 
         downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir); downloadModrinthAsset("lithium", mcVer, "fabric", ".jar", modsDir); downloadModrinthAsset("ferrite-core", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
 
 
