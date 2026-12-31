@@ -701,13 +701,24 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
 
             HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
             String base = "https://" + "api.modrinth" + ".com/v2/project/" + slug + "/version";
-            String qUrl = loaderParam != null
-                ? base + "?loaders=%5B%22" + loaderParam + "%22%5D&game_versions=%5B%22" + mcVer + "%22%5D"
-                : base + "?game_versions=%5B%22" + mcVer + "%22%5D";
-            String json = client.send(HttpRequest.newBuilder(URI.create(qUrl)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
-            if (!json.contains(ext) && ext.equals(".zip")) {
-                json = client.send(HttpRequest.newBuilder(URI.create(base)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
+            List<String> tryVers = new ArrayList<>();
+            tryVers.add(mcVer);
+            int lastDot = mcVer.lastIndexOf('.');
+            if (lastDot > 2) tryVers.add(mcVer.substring(0, lastDot));
+
+            String json = "[]";
+            for (String v : tryVers) {
+                String qUrl = loaderParam != null
+                    ? base + "?loaders=%5B%22" + loaderParam + "%22%5D&game_versions=%5B%22" + v + "%22%5D"
+                    : base + "?game_versions=%5B%22" + v + "%22%5D";
+                json = client.send(HttpRequest.newBuilder(URI.create(qUrl)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
+                if (json.contains(ext)) break;
             }
+            if (!json.contains(ext) && (ext.equals(".zip") || loaderParam != null)) {
+                String fallbackUrl = loaderParam != null ? base + "?loaders=%5B%22" + loaderParam + "%22%5D" : base;
+                json = client.send(HttpRequest.newBuilder(URI.create(fallbackUrl)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
+            }
+
             int urlPos = json.indexOf((char)34 + "url" + (char)34);
             if (urlPos > 0) {
                 String modUrl = extractVal(json, "url", urlPos - 2);
@@ -715,7 +726,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
                 if (modUrl != null && fileName != null && modUrl.endsWith(ext)) {
                     targetDir.mkdirs();
                     client.send(HttpRequest.newBuilder(URI.create(modUrl)).build(), HttpResponse.BodyHandlers.ofFile(new File(targetDir, fileName).toPath()));
-                    log("Installed " + checkPrefix + ": " + fileName);
+                    log("Installed " + checkPrefix + " for " + mcVer + ": " + fileName);
                 }
             }
         } catch (Exception e) {
@@ -723,8 +734,35 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         }
     }
 
+    private void buildBuiltin3DGrassPack(File rpDir) {
+        File outZip = new File(rpDir, "MyFresh3DGrass.zip");
+        if (outZip.exists() && outZip.length() > 500) return;
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new FileOutputStream(outZip))) {
+            String mcmeta = "{\"pack\":{\"pack_format\":46,\"supported_formats\":[15,999],\"description\":\"MyFresh 3D Lush Grass\"}}";
+            zos.putNextEntry(new ZipEntry("pack.mcmeta"));
+            zos.write(mcmeta.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
+
+            // Объёмная 6-плоскостная 3D-модель травы вместо плоского крестика
+            String modelJson = "{\"ambientocclusion\":false,\"textures\":{\"cross\":\"minecraft:block/short_grass\",\"particle\":\"minecraft:block/short_grass\"},\"elements\":["
+                + "{\"from\":[0.8,0,8],\"to\":[15.2,16,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                + "{\"from\":[8,0,0.8],\"to\":[8,16,15.2],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                + "{\"from\":[1.5,0,4],\"to\":[14.5,14,4],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                + "{\"from\":[1.5,0,12],\"to\":[14.5,14,12],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                + "{\"from\":[4,0,1.5],\"to\":[4,14,14.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                + "{\"from\":[12,0,1.5],\"to\":[12,14,14.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}}"
+                + "]}";
+
+            for (String mPath : new String[]{"assets/minecraft/models/block/short_grass.json", "assets/minecraft/models/block/grass.json"}) {
+                zos.putNextEntry(new ZipEntry(mPath));
+                zos.write(modelJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zos.closeEntry();
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void ensureRealisticShadersInstalled(String mcVer) {
-        SwingUtilities.invokeLater(() -> statusLabel.setText(isRuLang ? "Установка шейдеров, 3D-травы и освещения пещер..." : "Installing shaders, 3D grass & cave lighting..."));
+        SwingUtilities.invokeLater(() -> statusLabel.setText(isRuLang ? "Оптимизация шейдеров и 3D-травы под " + mcVer + "..." : "Optimizing shaders & 3D grass for " + mcVer + "..."));
         File baseDir = new File("game_data/instances/" + mcVer);
         File modsDir = new File(baseDir, "mods");
         File shadersDir = new File(baseDir, "shaderpacks");
@@ -732,25 +770,25 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         File cfgDir = new File(baseDir, "config");
         modsDir.mkdirs(); shadersDir.mkdirs(); rpDir.mkdirs(); cfgDir.mkdirs();
 
-        // Копируем наш HUD-мод в папку модов инстанса, если он собран
-        File libsDir = new File("build/libs");
-        if (libsDir.exists()) {
-            File[] builtJars = libsDir.listFiles((d, n) -> n.endsWith(".jar") && !n.contains("sources"));
-            if (builtJars != null && builtJars.length > 0) {
-                try { Files.copy(builtJars[0].toPath(), new File(modsDir, builtJars[0].getName()).toPath(), StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
+        if (mcVer.equals("1.21.11")) {
+            File libsDir = new File("build/libs");
+            if (libsDir.exists()) {
+                File[] builtJars = libsDir.listFiles((d, n) -> n.endsWith(".jar") && !n.contains("sources"));
+                if (builtJars != null && builtJars.length > 0) {
+                    try { Files.copy(builtJars[0].toPath(), new File(modsDir, builtJars[0].getName()).toPath(), StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
+                }
             }
         }
 
-        // Моды: Sodium + Iris + BetterGrassify (пушистая трава) + LambDynamicLights (реалистичный свет в пещерах) + Fabric API
         downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("bettergrassify", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
 
-        // Шейдеры Complementary Reimagined (реалистичные пещеры, туман, трава и вода) + 3D листва
         downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
         downloadModrinthAsset("motschens-better-leaves", mcVer, null, ".zip", rpDir);
+        buildBuiltin3DGrassPack(rpDir);
 
         try {
             File[] packs = shadersDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
@@ -763,38 +801,36 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
                     "WAVING_GRASS=true",
                     "WAVING_LEAVES=true",
                     "WAVING_FOLIAGE=true",
-                    "WAVING_SPEED=1.30",
-                    "WAVING_AMPLITUDE=1.40",
+                    "WAVING_SPEED=1.35",
+                    "WAVING_AMPLITUDE=1.50",
                     "CAVE_SMOKE=true",
                     "GLOWING_ORE_MASTER=2",
-                    "SHADOW_QUALITY=2"
+                    "SHADOW_QUALITY=2",
+                    "LIGHT_SHAFT=true",
+                    "CLOUD_STYLE_DEFINE=1"
                 ));
-                log("Активирован шейдер: " + packs[0].getName());
             }
 
             File[] rps = rpDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
             if (rps != null && rps.length > 0) {
                 File optFile = new File(baseDir, "options.txt");
                 List<String> optLines = optFile.exists() ? new ArrayList<>(Files.readAllLines(optFile.toPath())) : new ArrayList<>();
-                String packEntry = "file/" + rps[0].getName();
+                StringBuilder sb = new StringBuilder("resourcePacks:[\"vanilla\",\"fabric\"");
+                for (File rp : rps) sb.append(",\"file/").append(rp.getName()).append("\"");
+                sb.append("]");
                 boolean updated = false;
                 for (int i = 0; i < optLines.size(); i++) {
                     if (optLines.get(i).startsWith("resourcePacks:")) {
-                        if (!optLines.get(i).contains(packEntry)) {
-                            optLines.set(i, optLines.get(i).replace("]", ",\"" + packEntry + "\"]").replace("[,", "["));
-                        }
+                        optLines.set(i, sb.toString());
                         updated = true;
                         break;
                     }
                 }
-                if (!updated) optLines.add("resourcePacks:[\"vanilla\",\"fabric\",\"" + packEntry + "\"]");
-                Files.write(optFile.toPath(), optLines);
-                log("Активирован 3D-ресурспак: " + rps[0].getName());
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private void ensureSodiumInstalled(String mcVer) {
+                if (!updated) optLines.add(sb.toString());
+Files.write(optFile.toPath(), optLines);
+}
+} catch (Exception ignored) {}
+}private void ensureSodiumInstalled(String mcVer) {
 try {
 File modsDir = mcVer.equals("1.21.11") ? new File("run/mods") : new File("game_data/instances/" + mcVer + "/mods"); modsDir.mkdirs();
 File[] existing = modsDir.listFiles((d, name) -> name.toLowerCase().contains("sodium") && name.contains(mcVer));
