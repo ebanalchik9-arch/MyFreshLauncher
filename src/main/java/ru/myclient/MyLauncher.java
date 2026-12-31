@@ -753,17 +753,16 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
             }
         }
 
-        // Моды: Fabric API, Sodium, Iris Shaders, BetterGrassify, LambDynamicLights
         downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("bettergrassify", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
 
-        // Фотореалистичный шейдер Complementary Reimagined + HD/PBR ресурспак (Patrix / Faithful 64x)
         downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
         downloadModrinthAsset("patrix", mcVer, null, ".zip", rpDir);
-        if (rpDir.listFiles((d, n) -> n.endsWith(".zip")) == null || rpDir.listFiles((d, n) -> n.endsWith(".zip")).length == 0) {
+        File[] checkRp = rpDir.listFiles((d, n) -> n.endsWith(".zip"));
+        if (checkRp == null || checkRp.length == 0) {
             downloadModrinthAsset("faithful-64x", mcVer, null, ".zip", rpDir);
         }
 
@@ -774,7 +773,6 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
                     "shaderPack=" + packs[0].getName(),
                     "enableShaders=true"
                 ));
-                // Включаем labPBR рельеф, отражения на мокрой траве, реалистичные тени и свет в пещерах
                 Files.write(new File(shadersDir, packs[0].getName() + ".txt").toPath(), List.of(
                     "RP_SUPPORT=3",
                     "GENERATED_NORMALS=true",
@@ -824,158 +822,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         } catch (Exception ignored) {}
     }
 
-    } catch (Exception ignored) {}
-    }
-
-    private void ensureRealisticShadersInstalled(String mcVer) {
-        SwingUtilities.invokeLater(() -> statusLabel.setText(isRuLang ? "Оптимизация шейдеров и 3D-травы под " + mcVer + "..." : "Optimizing shaders & 3D grass for " + mcVer + "..."));
-        File baseDir = new File("game_data/instances/" + mcVer);
-        File modsDir = new File(baseDir, "mods");
-        File shadersDir = new File(baseDir, "shaderpacks");
-        File rpDir = new File(baseDir, "resourcepacks");
-        File cfgDir = new File(baseDir, "config");
-        modsDir.mkdirs(); shadersDir.mkdirs(); rpDir.mkdirs(); cfgDir.mkdirs();
-
-        if (mcVer.equals("1.21.11")) {
-            File libsDir = new File("build/libs");
-            if (libsDir.exists()) {
-                File[] builtJars = libsDir.listFiles((d, n) -> n.endsWith(".jar") && !n.contains("sources"));
-                if (builtJars != null && builtJars.length > 0) {
-                    try { Files.copy(builtJars[0].toPath(), new File(modsDir, builtJars[0].getName()).toPath(), StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
-                }
-            }
-        }
-
-        downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("bettergrassify", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
-
-        downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
-        downloadModrinthAsset("motschens-better-leaves", mcVer, null, ".zip", rpDir);
-        buildBuiltin3DGrassPack(rpDir);
-
-        try {
-            File[] packs = shadersDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
-            if (packs != null && packs.length > 0) {
-                Files.write(new File(cfgDir, "iris.properties").toPath(), List.of(
-                    "shaderPack=" + packs[0].getName(),
-                    "enableShaders=true"
-                ));
-                Files.write(new File(shadersDir, packs[0].getName() + ".txt").toPath(), List.of(
-                    "WAVING_GRASS=true",
-                    "WAVING_LEAVES=true",
-                    "WAVING_FOLIAGE=true",
-                    "WAVING_SPEED=1.35",
-"WAVING_AMPLITUDE=1.50",
-"CAVE_SMOKE=true",
-"GLOWING_ORE_MASTER=2",
-"SHADOW_QUALITY=2",
-"LIGHT_SHAFT=true",
-"CLOUD_STYLE_DEFINE=1"
-));
-}
-File[] rps = rpDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
-if (rps != null && rps.length > 0) {
-File optFile = new File(baseDir, "options.txt");
-List optLines = optFile.exists() ? new ArrayList<>(Files.readAllLines(optFile.toPath())) : new ArrayList<>();
-StringBuilder sb = new StringBuilder("resourcePacks:["vanilla","fabric"");
-StringBuilder incSb = new StringBuilder("incompatibleResourcePacks:[");
-for (int k = 0; k < rps.length; k++) {
-sb.append(","file/").append(rps[k].getName()).append(""");
-if (k > 0) incSb.append(",");
-incSb.append(""file/").append(rps[k].getName()).append(""");
-}
-sb.append("]");
-incSb.append("]");
-boolean updatedRp = false;
-boolean updatedInc = false;
-for (int i = 0; i < optLines.size(); i++) {
-if (optLines.get(i).startsWith("resourcePacks:")) {
-optLines.set(i, sb.toString());
-updatedRp = true;
-} else if (optLines.get(i).startsWith("incompatibleResourcePacks:")) {
-optLines.set(i, incSb.toString());
-updatedInc = true;
-}
-}
-if (!updatedRp) optLines.add(sb.toString());
-if (!updatedInc) optLines.add(incSb.toString());
-Files.write(optFile.toPath(), optLines);
-}} catch (Exception ignored) {}
-    }
-
-    private void ensureRealisticShadersInstalled(String mcVer) {
-        SwingUtilities.invokeLater(() -> statusLabel.setText(isRuLang ? "Оптимизация шейдеров и 3D-травы под " + mcVer + "..." : "Optimizing shaders & 3D grass for " + mcVer + "..."));
-        File baseDir = new File("game_data/instances/" + mcVer);
-        File modsDir = new File(baseDir, "mods");
-        File shadersDir = new File(baseDir, "shaderpacks");
-        File rpDir = new File(baseDir, "resourcepacks");
-        File cfgDir = new File(baseDir, "config");
-        modsDir.mkdirs(); shadersDir.mkdirs(); rpDir.mkdirs(); cfgDir.mkdirs();
-
-        if (mcVer.equals("1.21.11")) {
-            File libsDir = new File("build/libs");
-            if (libsDir.exists()) {
-                File[] builtJars = libsDir.listFiles((d, n) -> n.endsWith(".jar") && !n.contains("sources"));
-                if (builtJars != null && builtJars.length > 0) {
-                    try { Files.copy(builtJars[0].toPath(), new File(modsDir, builtJars[0].getName()).toPath(), StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
-                }
-            }
-        }
-
-        downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("bettergrassify", mcVer, "fabric", ".jar", modsDir);
-        downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
-
-        downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
-        downloadModrinthAsset("motschens-better-leaves", mcVer, null, ".zip", rpDir);
-        buildBuiltin3DGrassPack(rpDir);
-
-        try {
-            File[] packs = shadersDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
-            if (packs != null && packs.length > 0) {
-                Files.write(new File(cfgDir, "iris.properties").toPath(), List.of(
-                    "shaderPack=" + packs[0].getName(),
-                    "enableShaders=true"
-                ));
-                Files.write(new File(shadersDir, packs[0].getName() + ".txt").toPath(), List.of(
-                    "WAVING_GRASS=true",
-                    "WAVING_LEAVES=true",
-                    "WAVING_FOLIAGE=true",
-                    "WAVING_SPEED=1.35",
-                    "WAVING_AMPLITUDE=1.50",
-                    "CAVE_SMOKE=true",
-                    "GLOWING_ORE_MASTER=2",
-                    "SHADOW_QUALITY=2",
-                    "LIGHT_SHAFT=true",
-                    "CLOUD_STYLE_DEFINE=1"
-                ));
-            }
-
-            File[] rps = rpDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
-            if (rps != null && rps.length > 0) {
-                File optFile = new File(baseDir, "options.txt");
-                List<String> optLines = optFile.exists() ? new ArrayList<>(Files.readAllLines(optFile.toPath())) : new ArrayList<>();
-                StringBuilder sb = new StringBuilder("resourcePacks:[\"vanilla\",\"fabric\"");
-                for (File rp : rps) sb.append(",\"file/").append(rp.getName()).append("\"");
-                sb.append("]");
-                boolean updated = false;
-                for (int i = 0; i < optLines.size(); i++) {
-                    if (optLines.get(i).startsWith("resourcePacks:")) {
-                        optLines.set(i, sb.toString());
-                        updated = true;
-                        break;
-                    }
-                }
-                if (!updated) optLines.add(sb.toString());
-Files.write(optFile.toPath(), optLines);
-}
-} catch (Exception ignored) {}
-}private void ensureSodiumInstalled(String mcVer) {
+    private void ensureSodiumInstalled(String mcVer) {
 try {
 File modsDir = mcVer.equals("1.21.11") ? new File("run/mods") : new File("game_data/instances/" + mcVer + "/mods"); modsDir.mkdirs();
 File[] existing = modsDir.listFiles((d, name) -> name.toLowerCase().contains("sodium") && name.contains(mcVer));
