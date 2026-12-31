@@ -757,7 +757,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
 
-        downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
+
 
         downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
         // Тяжёлые HD-паки отключены для экономии места на диске
@@ -778,9 +778,9 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
                     "WAVING_GRASS=true",
                     "WAVING_LEAVES=true",
                     "WAVING_FOLIAGE=true",
-                    "CAVE_SMOKE=true",
+                    "CAVE_SMOKE=false",
                     "GLOWING_ORE_MASTER=2",
-                    "SHADOW_QUALITY=2",
+                    "SHADOW_QUALITY=0", "SHADOW_DISTANCE=64.0",
                     "LIGHT_SHAFT=true"
                 ));
             }
