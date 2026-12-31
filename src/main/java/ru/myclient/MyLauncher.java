@@ -736,26 +736,49 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
 
     private void buildBuiltin3DGrassPack(File rpDir) {
         File outZip = new File(rpDir, "MyFresh3DGrass.zip");
-        if (outZip.exists() && outZip.length() > 500) return;
+        if (outZip.exists() && outZip.length() > 2500) return;
         try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new FileOutputStream(outZip))) {
-            String mcmeta = "{\"pack\":{\"pack_format\":46,\"supported_formats\":[15,999],\"description\":\"MyFresh 3D Lush Grass\"}}";
+            String mcmeta = "{\"pack\":{\"pack_format\":46,\"supported_formats\":[15,999],\"description\":\"MyFresh Realistic 3D Grass, Turf & Lush Leaves\"}}";
             zos.putNextEntry(new ZipEntry("pack.mcmeta"));
             zos.write(mcmeta.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             zos.closeEntry();
 
-            // Объёмная 6-плоскостная 3D-модель травы вместо плоского крестика
-            String modelJson = "{\"ambientocclusion\":false,\"textures\":{\"cross\":\"minecraft:block/short_grass\",\"particle\":\"minecraft:block/short_grass\"},\"elements\":["
-                + "{\"from\":[0.8,0,8],\"to\":[15.2,16,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                + "{\"from\":[8,0,0.8],\"to\":[8,16,15.2],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                + "{\"from\":[1.5,0,4],\"to\":[14.5,14,4],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                + "{\"from\":[1.5,0,12],\"to\":[14.5,14,12],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                + "{\"from\":[4,0,1.5],\"to\":[4,14,14.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
-                + "{\"from\":[12,0,1.5],\"to\":[12,14,14.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}}"
-                + "]}";
+            // 1. Реалистичный блок травы (сплошное сочное покрытие со всех сторон на склонах)
+            String grassBlockModel = "{\"parent\":\"minecraft:block/cube_all\",\"textures\":{\"all\":\"minecraft:block/grass_block_top\",\"particle\":\"minecraft:block/dirt\"},\"elements\":[{\"from\":[0,0,0],\"to\":[16,16,16],\"faces\":{\"down\":{\"uv\":[0,0,16,16],\"texture\":\"#particle\",\"cullface\":\"down\"},\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"up\",\"tintindex\":0},\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"north\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"south\",\"tintindex\":0},\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"west\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"east\",\"tintindex\":0}}}]}";
+            zos.putNextEntry(new ZipEntry("assets/minecraft/models/block/grass_block.json"));
+            zos.write(grassBlockModel.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zos.closeEntry();
 
-            for (String mPath : new String[]{"assets/minecraft/models/block/short_grass.json", "assets/minecraft/models/block/grass.json"}) {
-                zos.putNextEntry(new ZipEntry(mPath));
+            // 2. Пышная 8-плоскостная 3D-трава и папоротники
+            String[] grassBlocks = {"short_grass", "grass", "fern", "tall_grass_bottom", "tall_grass_top", "large_fern_bottom", "large_fern_top"};
+            for (String gb : grassBlocks) {
+                String tex = gb.equals("grass") ? "short_grass" : gb;
+                String modelJson = "{\"ambientocclusion\":false,\"textures\":{\"cross\":\"minecraft:block/" + tex + "\",\"particle\":\"minecraft:block/" + tex + "\"},\"elements\":["
+                    + "{\"from\":[0.5,0,8],\"to\":[15.5,16,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[8,0,0.5],\"to\":[8,16,15.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[1,0,3.5],\"to\":[15,15,3.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[1,0,12.5],\"to\":[15,15,12.5],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[3.5,0,1],\"to\":[3.5,15,15],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}},"
+                    + "{\"from\":[12.5,0,1],\"to\":[12.5,15,15],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":-22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#cross\",\"tintindex\":0}}}"
+                    + "]}";
+                zos.putNextEntry(new ZipEntry("assets/minecraft/models/block/" + gb + ".json"));
                 zos.write(modelJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                zos.closeEntry();
+            }
+
+            // 3. Объёмная пышная 3D-листва для всех пород деревьев
+            String[] leafTypes = {"oak_leaves", "birch_leaves", "spruce_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "azalea_leaves", "flowering_azalea_leaves", "cherry_leaves", "pale_oak_leaves"};
+            for (String lf : leafTypes) {
+                boolean noTint = lf.equals("cherry_leaves") || lf.equals("azalea_leaves") || lf.equals("flowering_azalea_leaves");
+                String tintStr = noTint ? "" : ",\"tintindex\":0";
+                String leafJson = "{\"parent\":\"minecraft:block/leaves\",\"textures\":{\"all\":\"minecraft:block/" + lf + "\"},\"elements\":["
+                    + "{\"from\":[0,0,0],\"to\":[16,16,16],\"faces\":{\"down\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"down\"" + tintStr + "},\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"up\"" + tintStr + "},\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"north\"" + tintStr + "},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"south\"" + tintStr + "},\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"west\"" + tintStr + "},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#all\",\"cullface\":\"east\"" + tintStr + "}}},"
+                    + "{\"from\":[-4,-3,8],\"to\":[20,19,8],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}},"
+                    + "{\"from\":[8,-3,-4],\"to\":[8,19,20],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"y\",\"angle\":45,\"rescale\":true},\"shade\":false,\"faces\":{\"west\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"east\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}},"
+                    + "{\"from\":[-3,8,-3],\"to\":[19,8,19],\"rotation\":{\"origin\":[8,8,8],\"axis\":\"x\",\"angle\":22.5,\"rescale\":true},\"shade\":false,\"faces\":{\"up\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "},\"down\":{\"uv\":[0,0,16,16],\"texture\":\"#all\"" + tintStr + "}}}"
+                    + "]}";
+                zos.putNextEntry(new ZipEntry("assets/minecraft/models/block/" + lf + ".json"));
+                zos.write(leafJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 zos.closeEntry();
             }
         } catch (Exception ignored) {}
