@@ -50,32 +50,43 @@ public class MyLauncher extends JFrame {
         private boolean snowEnabled = true;
 
     class SnowGlassPane extends JComponent {
-        private final double[] sx = new double[75];
-        private final double[] sy = new double[75];
-        private final double[] sp = new double[75];
-        private final int[] sz = new int[75];
+        private final int count = 160;
+        private final double[] sx = new double[count];
+        private final double[] sy = new double[count];
+        private final double[] sp = new double[count];
+        private final double[] phase = new double[count];
+        private final int[] sz = new int[count];
+        private boolean initialized = false;
         private double tick = 0;
 
         SnowGlassPane() {
-            Random r = new Random();
-            for (int i = 0; i < sx.length; i++) {
-                sx[i] = r.nextInt(1920);
-                sy[i] = r.nextInt(1080);
-                sp[i] = 0.8 + r.nextDouble() * 1.8;
-                sz[i] = 2 + r.nextInt(4);
-            }
-            new javax.swing.Timer(30, e -> {
+            new javax.swing.Timer(25, e -> {
                 if (!snowEnabled) return;
-                tick += 0.05;
-                int w = Math.max(860, getWidth());
-                int h = Math.max(540, getHeight());
-                for (int i = 0; i < sx.length; i++) {
-                    sy[i] += sp[i];
-                    sx[i] += Math.sin(tick + i) * 0.45;
-                    if (sy[i] > h) {
-                        sy[i] = -6;
-                        sx[i] = r.nextInt(w);
+                int w = getWidth();
+                int h = getHeight();
+                if (w <= 0 || h <= 0) return;
+                Random r = new Random();
+                if (!initialized) {
+                    for (int i = 0; i < count; i++) {
+                        sx[i] = r.nextDouble() * w;
+                        sy[i] = r.nextDouble() * h;
+                        int layer = i % 3;
+                        sz[i] = 2 + layer * 2;
+                        sp[i] = 0.7 + layer * 0.75 + r.nextDouble() * 0.4;
+                        phase[i] = r.nextDouble() * Math.PI * 2;
                     }
+                    initialized = true;
+                }
+                tick += 0.035;
+                for (int i = 0; i < count; i++) {
+                    sy[i] += sp[i];
+                    sx[i] += Math.sin(tick + phase[i]) * (0.35 + sz[i] * 0.12);
+                    if (sy[i] > h + 8) {
+                        sy[i] = -8;
+                        sx[i] = r.nextDouble() * w;
+                    }
+                    if (sx[i] < -8) sx[i] = w + 8;
+                    if (sx[i] > w + 8) sx[i] = -8;
                 }
                 repaint();
             }).start();
@@ -84,12 +95,18 @@ public class MyLauncher extends JFrame {
         @Override public boolean contains(int x, int y) { return false; }
 
         @Override protected void paintComponent(Graphics g) {
-            if (!snowEnabled) return;
+            if (!snowEnabled || !initialized) return;
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(isDarkTheme ? new Color(255, 255, 255, 135) : new Color(90, 160, 235, 145));
-            for (int i = 0; i < sx.length; i++) {
-                g2.fillOval((int) sx[i], (int) sy[i], sz[i], sz[i]);
+            for (int i = 0; i < count; i++) {
+                int x = (int) sx[i];
+                int y = (int) sy[i];
+                int s = sz[i];
+                int alpha = 85 + s * 22;
+                g2.setColor(isDarkTheme ? new Color(220, 240, 255, alpha / 3) : new Color(110, 175, 245, alpha / 3));
+                g2.fillOval(x - 2, y - 2, s + 4, s + 4);
+                g2.setColor(isDarkTheme ? new Color(255, 255, 255, Math.min(220, alpha)) : new Color(80, 155, 235, Math.min(220, alpha)));
+                g2.fillOval(x, y, s, s);
             }
             g2.dispose();
         }
@@ -678,7 +695,8 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
 }
     private void downloadModrinthAsset(String slug, String mcVer, String loaderParam, String ext, File targetDir) {
         try {
-            File[] existing = targetDir.listFiles((d, name) -> name.toLowerCase().contains(slug.split("-")[0]) && (ext.equals(".zip") || name.contains(mcVer)));
+            String checkPrefix = slug.equals("P7dR8mSH") ? "fabric-api" : slug.split("-")[0];
+            File[] existing = targetDir.listFiles((d, name) -> name.toLowerCase().contains(checkPrefix));
             if (existing != null && existing.length > 0) return;
 
             HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -687,7 +705,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
                 ? base + "?loaders=%5B%22" + loaderParam + "%22%5D&game_versions=%5B%22" + mcVer + "%22%5D"
                 : base + "?game_versions=%5B%22" + mcVer + "%22%5D";
             String json = client.send(HttpRequest.newBuilder(URI.create(qUrl)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
-            if (!json.contains(ext)) {
+            if (!json.contains(ext) && ext.equals(".zip")) {
                 json = client.send(HttpRequest.newBuilder(URI.create(base)).header("User-Agent", "MyFreshLauncher").build(), HttpResponse.BodyHandlers.ofString()).body();
             }
             int urlPos = json.indexOf((char)34 + "url" + (char)34);
@@ -697,7 +715,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
                 if (modUrl != null && fileName != null && modUrl.endsWith(ext)) {
                     targetDir.mkdirs();
                     client.send(HttpRequest.newBuilder(URI.create(modUrl)).build(), HttpResponse.BodyHandlers.ofFile(new File(targetDir, fileName).toPath()));
-                    log("Installed " + slug + ": " + fileName);
+                    log("Installed " + checkPrefix + ": " + fileName);
                 }
             }
         } catch (Exception e) {
@@ -724,7 +742,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         }
 
         // Моды: Sodium + Iris + BetterGrassify (пушистая трава) + LambDynamicLights (реалистичный свет в пещерах) + Fabric API
-        downloadModrinthAsset("fabric-api", mcVer, "fabric", ".jar", modsDir);
+        downloadModrinthAsset("P7dR8mSH", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("sodium", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("iris", mcVer, "fabric", ".jar", modsDir);
         downloadModrinthAsset("bettergrassify", mcVer, "fabric", ".jar", modsDir);
