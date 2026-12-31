@@ -760,11 +760,7 @@ statusLabel.setText(isRuLang ? "Готов к запуску." : "Ready to launc
         downloadModrinthAsset("lambdynamiclights", mcVer, "fabric", ".jar", modsDir);
 
         downloadModrinthAsset("complementary-reimagined", mcVer, null, ".zip", shadersDir);
-        downloadModrinthAsset("realism-mats", mcVer, null, ".zip", rpDir);
-        File[] checkRp = rpDir.listFiles((d, n) -> n.endsWith(".zip"));
-        if (checkRp == null || checkRp.length == 0) {
-            downloadModrinthAsset("rotrblocks", mcVer, null, ".zip", rpDir);
-        }
+        // Тяжёлые HD-паки отключены для экономии места на диске
 
         try {
             File[] packs = shadersDir.listFiles((d, name) -> name.toLowerCase().endsWith(".zip"));
