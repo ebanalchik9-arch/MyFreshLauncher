@@ -632,14 +632,14 @@ idx = json.indexOf(url, idx) + url.length();
 }
 SwingUtilities.invokeLater(() -> {
 versionBox.removeAllItems();
-versionBox.addItem("MyFreshClient 1.21.11 (Fabric + HUD)");
+// Custom 1.21.11 removed to save disk space
 for (List<String> v : allVersions) versionBox.addItem(v.get(0));
 versionBox.setSelectedItem(savedVersion);
 statusLabel.setText(isRuLang ? ("Доступно версий: " + (allVersions.size() + 1)) : ("Available versions: " + (allVersions.size() + 1)));
 });
 } catch (Exception e) {
 SwingUtilities.invokeLater(() -> {
-versionBox.addItem("MyFreshClient 1.21.11 (Fabric + HUD)");
+// Custom 1.21.11 removed to save disk space
 statusLabel.setText(isRuLang ? "Оффлайн-режим: доступна сборка 1.21.11" : "Offline mode: 1.21.11 build available");
 });
 }
