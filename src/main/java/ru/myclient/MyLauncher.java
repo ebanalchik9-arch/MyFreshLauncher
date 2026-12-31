@@ -56,7 +56,7 @@ public class MyLauncher extends JFrame {
         private final double[] sp = new double[count];
         private final double[] phase = new double[count];
         private final int[] sz = new int[count];
-        private boolean initialized = false;
+        private boolean initialized = false; private int lastW = 0, lastH = 0;
         private double tick = 0;
 
         SnowGlassPane() {
@@ -66,7 +66,7 @@ public class MyLauncher extends JFrame {
                 int h = getHeight();
                 if (w <= 0 || h <= 0) return;
                 Random r = new Random();
-                if (!initialized) {
+                if (!initialized || Math.abs(w - lastW) > 120 || Math.abs(h - lastH) > 120) { lastW = w; lastH = h;
                     for (int i = 0; i < count; i++) {
                         sx[i] = r.nextDouble() * w;
                         sy[i] = r.nextDouble() * h;
